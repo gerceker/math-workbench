@@ -87,7 +87,7 @@ export function FlowLayer({ field, view, density, H, lut, bg, className = 'flow-
       }
 
       // A new view or function: clear the trails (they are in screen pixels) and reseed.
-      const count = Math.round(Math.min(6000, 3.2 * density * density));
+      const count = Math.round(Math.min(20000, 3.2 * density * density));
       const key = `${w}|${h}|${scale}|${ox}|${oy}|${count}`;
       const spawn = (p: Particle) => {
         p.x = x0 + Math.random() * (x1 - x0);

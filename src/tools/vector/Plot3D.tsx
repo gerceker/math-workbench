@@ -351,7 +351,7 @@ function Arrows({ geometry, pts, vec, H, cell, scaled, color, lut }: {
 const TRAIL = 16; // points kept per particle (its trail)
 
 /** Particles for a density: more for a box than for a plane. */
-const flowCount = (density: number, dim: 2 | 3) => Math.round(Math.min(5000, Math.max(150, dim === 3 ? 2.6 * density ** 3 : 14 * density * density)));
+const flowCount = (density: number, dim: 2 | 3) => Math.round(Math.min(12000, Math.max(150, dim === 3 ? 2.6 * density ** 3 : 14 * density * density)));
 
 /** Particles drifting along the field through the box (a 2D field: on the plane z = 0), each with
  *  a trail that fades out behind it; faster and brighter where |F| is larger. */

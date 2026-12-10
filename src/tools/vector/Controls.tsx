@@ -41,7 +41,7 @@ export function Controls({ fields, vectors }: { fields: FieldItem[]; vectors: bo
           density
           <input
             type="range"
-            min={is2d ? 8 : 3} max={is2d ? 40 : 14} step={1}
+            min={is2d ? 8 : 3} max={is2d ? 80 : 28} step={1}
             value={is2d ? s.density2d : s.density3d}
             onChange={(e) => set(is2d ? { density2d: +e.target.value } : { density3d: +e.target.value })}
           />
