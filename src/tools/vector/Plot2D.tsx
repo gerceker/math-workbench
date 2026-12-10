@@ -214,7 +214,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         )}
         {curves.length + vectors.length > 0 && (
           <div className="vf-legend-list">
-            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{pretty(a.name)}</span>)}
+            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? pretty(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{pretty(c.name)}</span>)}
           </div>
         )}
@@ -295,7 +295,7 @@ function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem
     const tx = ox + dx + Math.cos(ang) * 14, ty = oy + dy + Math.sin(ang) * 14;
     g.lineWidth = 3;
     g.strokeStyle = bg;
-    g.strokeText(pretty(a.name), tx, ty);
+    g.strokeText(pretty(a.name), tx, ty); // (nothing for a vector with no name)
     g.fillText(pretty(a.name), tx, ty);
   }
 }

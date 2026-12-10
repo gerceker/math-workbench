@@ -114,7 +114,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
       const p: [number, number, number] = len > 0
         ? [tip[0] + (a.value[0] * f) / k, tip[1] + (a.value[1] * f) / k, tip[2] + (a.value[2] * f) / k]
         : [tip[0] + S * 0.08, tip[1] + S * 0.08, tip[2] + S * 0.08];
-      items.push({ p, text: prettyName(a.name), cls: 'axis-name', color: a.color });
+      if (a.name) items.push({ p, text: prettyName(a.name), cls: 'axis-name', color: a.color });
     }
     return items;
   }, [R, cx, cy, cz, k, vectors]);
@@ -167,7 +167,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         )}
         {curves.length + vectors.length > 0 && (
           <div className="vf-legend-list">
-            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{prettyName(a.name)}</span>)}
+            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? prettyName(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{prettyName(c.name)}</span>)}
           </div>
         )}

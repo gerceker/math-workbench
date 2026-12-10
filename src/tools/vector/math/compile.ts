@@ -719,6 +719,14 @@ export function compileProgram(latexes: string[]): LineResult[] {
     }
     if (d.kind === 'expr') {
       if (isVec(d.expr, vecNames(), funcs)) {
+        // Worked out from named vectors and constant (a × b, 2a − b): its value, as a vector with no
+        // name. Written out ((1, 0), 2î): a field, the same arrow everywhere.
+        if (hasVecPart(d.expr, vecNames())) {
+          const v = vec(d.expr, []);
+          const at = (x: number, y: number, z: number) => v.fs.map((f) => f({ x, y, z, args: [] }));
+          const p = at(0, 0, 0), q = at(0.731, -1.37, 0.517);
+          if (p.every((c, k) => Object.is(c, q[k])) && p.every(Number.isFinite)) return { kind: 'vector', name: '', dim: v.dim, value: [p[0], p[1], v.dim === 3 ? p[2] : 0] };
+        }
         const { fn, dim } = field(d.expr);
         return { kind: 'field', name: nextName('F', L), dim, fn };
       }

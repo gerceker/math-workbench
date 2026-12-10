@@ -167,7 +167,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           <>
             <div className="vf-readout">= ({result.value.slice(0, result.dim).map(fmtNum).join(', ')})</div>
             <div className="vf-meta">
-              {result.dim}D vector · {prettyName(result.name)} · length {fmtNum(Math.hypot(...result.value))}
+              {result.dim}D vector · {result.name ? `${prettyName(result.name)} · ` : ''}length {fmtNum(Math.hypot(...result.value))}
               {row.hidden && ' · hidden'}
             </div>
           </>

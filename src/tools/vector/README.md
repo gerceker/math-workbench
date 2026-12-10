@@ -44,7 +44,9 @@ name (`F = a`) it is a field: the same arrow everywhere.
 Two vectors multiply with **·** (dot product, a number; type `*`) or **×** (cross product, a 3D vector; type
 `cross`, since `ti` is t î): `a · b`, `a × b`, `F = a × (x, y, z)`, `|a × b|`, `r(t) = a × (cos t, sin t, 0)`.
 A 2D vector has z = 0 in a cross product. × binds first, then the factors go left to right, so `a · b × c` is
-a · (b × c). A line that is only a number, like `a · b`, shows its value; side by side (`a b`) two vectors
+a · (b × c). A line that is only a number, like `a · b`, shows its value, and so does one that is only a vector worked
+out from named vectors (`a × b`, `2a − b`: drawn as an arrow from the origin, listed as "line 4"; a vector
+written out, `(1, 0)`, is still a uniform field); side by side (`a b`) two vectors
 are an error, to say which product. Before parsing, `\times` becomes `\cdot \operatorname{CrossMark} \cdot`
 (Compute Engine reads × and · alike), so it stays in the same product with the same precedence.
 

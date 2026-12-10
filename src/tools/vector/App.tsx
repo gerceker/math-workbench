@@ -15,7 +15,7 @@ import { Controls } from './Controls';
 export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
 /** A constant vector (a = (1, 2)), drawn as one arrow from the origin (or a point). drag: set when its
  *  line is written out in numbers, so dragging it on the plane can rewrite the line. */
-export type VectorItem = { key: string; name: string; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null };
+export type VectorItem = { key: string; name: string; line: number; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null };
 /** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
@@ -33,7 +33,7 @@ export default function App() {
   // Names that hold vectors are written bold with an arrow (and others plain) in every line, the one
   // being typed in too (its caret stays put: see caretKey in the Sidebar).
   useEffect(() => {
-    const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve' ? [r.name] : [])));
+    const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve') && r.name ? [r.name] : []));
     const { rows, setLatex } = useStore.getState();
     for (const r of rows) {
       const d = decorateVectors(r.latex, names);
@@ -52,7 +52,7 @@ export default function App() {
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
-    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
+    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, line: i + 1, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
     else if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
     else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
   });
