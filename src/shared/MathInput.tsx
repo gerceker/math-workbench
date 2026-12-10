@@ -33,6 +33,9 @@ type Props = {
    *  rewritten from outside while it is being typed in (e.g. a name restyled); without it the caret
    *  goes wherever MathLive puts it. */
   caretKey?: (latex: string) => string;
+  /** With caretKey: how many more caret offsets the restyling adds in a piece of text (2 for each
+   *  \vec{…} name), to tell apart offsets with the same text before them (outside or inside b⃗). */
+  caretShift?: (latex: string) => number;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and
@@ -67,22 +70,25 @@ export function insertInto(id: string, latex: string) {
   return true;
 }
 
-/** Where to put the caret after a line is rewritten: where the text before it reads `before` (by
- *  key). Several offsets can: one just outside a structure (b⃗) and one inside it, at the start of
- *  its body, both with the same text before them. The text before the right one is a whole prefix of
- *  the line (a part cut inside a structure is not: \mathbf{a} for \vec{\mathbf{a}}), and of those
- *  the first is the outermost. Otherwise the last offset that reads the same. */
-function caretFor(mf: MathfieldElement, key: (latex: string) => string, before: string) {
+/** Where to put the caret after a line is rewritten, from where it was (offset `at`, with `prefix` the
+ *  text before it): where the text before it reads the same by key. Several offsets can, as one just
+ *  outside a structure (b⃗, ( )) and one inside it have the same text before them; with shift, the
+ *  right one has moved by the offsets the restyle added or took away before it. Otherwise the first
+ *  whose text before it is a whole prefix of the line (not cut inside a structure). */
+function caretFor(mf: MathfieldElement, key: (latex: string) => string, at: number, prefix: string, shift?: (latex: string) => number) {
+  const before = key(prefix);
   const flat = (s: string) => s.replace(/\s+/g, '');
   const whole = flat(mf.value);
-  let last = -1;
+  let outer = -1, last = -1;
   for (let k = 0; k <= mf.lastOffset; k++) {
     const text = mf.getValue(0, k, 'latex');
     if (key(text) !== before) continue;
-    if (whole.startsWith(flat(text))) return k;
+    const isWhole = whole.startsWith(flat(text));
+    if (shift && isWhole && k === at + shift(text) - shift(prefix)) return k;
+    if (outer < 0 && isWhole) outer = k;
     last = k;
   }
-  return last >= 0 ? last : mf.position;
+  return outer >= 0 ? outer : last >= 0 ? last : mf.position;
 }
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -106,7 +112,13 @@ export function MathInput(props: Props) {
     mf.addEventListener(
       'keydown',
       (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if ((e.key === '(' || e.key === '[') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed && mf.position < mf.lastOffset) {
+          // Typed before something (F|= … → F(x, y) = …): MathLive's smart fence would put the rest
+          // of the line in brackets. A lone bracket instead, which the ) typed later closes.
+          e.preventDefault();
+          e.stopPropagation();
+          mf.executeCommand(['insert', e.key]);
+        } else if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           e.stopPropagation();
           cb.current.onEnter();
@@ -165,9 +177,10 @@ export function MathInput(props: Props) {
     const mf = mfRef.current;
     if (!mf || mf.value === props.value) return;
     const key = cb.current.caretKey;
-    const before = key && mf.hasFocus() ? key(mf.getValue(0, mf.position, 'latex')) : null;
+    const at = mf.position;
+    const prefix = key && mf.hasFocus() ? mf.getValue(0, at, 'latex') : null;
     mf.setValue(props.value, { silenceNotifications: true });
-    if (key && before !== null) mf.position = caretFor(mf, key, before);
+    if (key && prefix !== null) mf.position = caretFor(mf, key, at, prefix, cb.current.caretShift);
   }, [props.value]);
 
   // A freshly created mathfield ignores focus() until MathLive has finished setting it up,

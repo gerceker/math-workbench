@@ -13,6 +13,8 @@ import { plainVectors } from './math/decorate';
 // The text before the caret, as it reads with vector names plain and without spaces: the same before
 // and after a line is restyled, so the caret can be put back.
 const caretKey = (latex: string) => plainVectors(latex).replace(/\s+/g, '');
+// Each name written \vec{\mathbf{a}} takes two more caret offsets than a plain a (the body, and in it).
+const caretShift = (latex: string) => 2 * (latex.match(/\\vec\s*\{/g)?.length ?? 0);
 
 // Typing these words turns them into functions instead of a product of letters.
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
@@ -137,6 +139,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           shortcuts={SHORTCUTS}
           macros={UNIT_MACROS}
           caretKey={caretKey}
+          caretShift={caretShift}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
           onBlur={() => {
