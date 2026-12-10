@@ -1,4 +1,5 @@
 import { ComputeEngine } from '@cortex-js/compute-engine';
+import { EULER_GAMMA, erf, erfc, gamma } from './special';
 
 // The expression list of the vector field tool, compiled to plain JavaScript functions of x, y, z.
 //
@@ -203,6 +204,7 @@ const UNARY: Record<string, (a: number) => number> = {
   Exp: Math.exp, Ln: Math.log, Lb: Math.log2, Lg: Math.log10, Sqrt: Math.sqrt, Abs: Math.abs,
   Floor: Math.floor, Ceil: Math.ceil, Ceiling: Math.ceil, Round: Math.round, Sign: Math.sign,
   Square: (a) => a * a,
+  Gamma: gamma, Erf: erf, Erfc: erfc,
 };
 // Typed as words (\operatorname{…} or plain letters MathLive turned into a command).
 const WORD: Record<string, (...a: number[]) => number> = {
@@ -215,6 +217,7 @@ const WORD: Record<string, (...a: number[]) => number> = {
   arsinh: Math.asinh, arcosh: Math.acosh, artanh: Math.atanh, asinh: Math.asinh, acosh: Math.acosh, atanh: Math.atanh,
   arcsinh: Math.asinh, arccosh: Math.acosh, arctanh: Math.atanh,
   arcsch: UNARY.Arcsch, arsech: UNARY.Arsech, arcoth: UNARY.Arcoth,
+  erf, erfc,
 };
 /** f⁻¹ written as \sin^{-1}: the inverse functions. */
 const INVERSE: Record<string, string> = {
@@ -301,6 +304,8 @@ export function compileProgram(latexes: string[]): LineResult[] {
       if (n === 'z') return (e) => e.z;
       if (n in CONST) { const v = CONST[n]; return () => v; }
       if (vars.has(n)) return compileVar(n);
+      // γ is the Euler–Mascheroni constant, unless the list defines its own γ = …
+      if (n === 'gamma') return () => EULER_GAMMA;
       if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (assumed.has(n)) return () => 1;
@@ -336,6 +341,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
       case 'Mod': { const a = sub(0), b = sub(1); return (e) => { const x = a(e), m = b(e); return x - m * Math.floor(x / m); }; }
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
       case 'InvisibleOperator': return invisible(args, params);
+      case 'Factorial': { const a = sub(0); return (e) => gamma(a(e) + 1); }
       case 'Apply': {
         // \sin^{-1}(x): Apply(InverseFunction(Sin), x)
         const fnName = head(args[0]) === 'InverseFunction' ? INVERSE[String((args[0] as Json[])[1])] : undefined;

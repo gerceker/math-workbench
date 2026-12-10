@@ -67,6 +67,15 @@ export const CATALOG: CatalogGroup[] = [
     ],
   },
   {
+    name: 'Special',
+    items: [
+      item('\\Gamma', call('\\Gamma'), 'gamma function Γ(x); Γ(n) = (n − 1)! for whole n'),
+      item('\\square!', '#0!', 'factorial, Γ(x + 1)'),
+      item(op('erf'), call(op('erf')), 'error function, (2/√π) ∫₀ˣ e^{−t²} dt'),
+      item(op('erfc'), call(op('erfc')), 'complementary error function, 1 − erf x'),
+    ],
+  },
+  {
     name: 'Other',
     items: [
       item('\\left|\\square\\right|', '\\left|#0\\right|', 'absolute value'),
@@ -88,6 +97,7 @@ export const CATALOG: CatalogGroup[] = [
       item('\\pi', '\\pi', 'pi'),
       item('e', 'e', 'Euler’s number'),
       item('\\tau', '\\tau', 'tau, τ = 2π'),
+      item('\\gamma', '\\gamma', 'Euler–Mascheroni constant γ ≈ 0.5772 (unless you define your own γ)'),
     ],
   },
 ];

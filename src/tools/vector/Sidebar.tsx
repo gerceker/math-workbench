@@ -19,6 +19,9 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
   min: '\\min',
   floor: '\\operatorname{floor}',
   ceil: '\\operatorname{ceil}',
+  Gamma: '\\Gamma',
+  erf: '\\operatorname{erf}',
+  erfc: '\\operatorname{erfc}',
 };
 
 /** The expression list: one field, value or function per line. */
@@ -65,7 +68,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u î + v ĵ</code></dd>
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
-          <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, atan2, max, min</code></dd>
+          <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, Γ, erf, erfc, x!, γ, atan2, max, min</code> (all under <strong>ƒ Functions</strong>)</dd>
         </dl>
       </details>
     </aside>
