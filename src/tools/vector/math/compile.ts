@@ -267,6 +267,8 @@ function normalize(latex: string) {
 
 function parse(latex: string): Json {
   if (/\\left\|\s*\\right\|/.test(latex)) throw new Error('Something is missing'); // | | with nothing in it yet
+  // An operator with nothing after it yet: x + , (x + ), a ×.
+  if (/(?:[+\-=,*/]|\\cdot|\\times|\\cdot\\operatorname\{CrossMark\}\\cdot)\s*(?:\\right[)\]|.]|\}|$)/.test(latex)) throw new Error('Something is missing');
   const json = ce.parse(latex, { canonical: false }).json as Json;
   const err = findError(json);
   if (err) throw new Error(err);

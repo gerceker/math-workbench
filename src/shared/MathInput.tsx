@@ -36,6 +36,10 @@ type Props = {
   /** With caretKey: how many more caret offsets the restyling adds in a piece of text (2 for each
    *  \vec{…} name), to tell apart offsets with the same text before them (outside or inside b⃗). */
   caretShift?: (latex: string) => number;
+  /** A key about to be typed, with the LaTeX from the start of the line to the caret and the last
+   *  thing before it in its group ('' at the start of one): what to insert instead, or null
+   *  to type it as usual (Vector mode: i after x is x î, however the caret got there). */
+  keyInsert?: (key: string, prefix: string, prev: string, value: string) => string | null;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and
@@ -112,6 +116,16 @@ export function MathInput(props: Props) {
     mf.addEventListener(
       'keydown',
       (e) => {
+        if (cb.current.keyInsert && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed) {
+          const at = mf.position;
+          const r = cb.current.keyInsert(e.key, mf.getValue(0, at, 'latex'), mf.getValue(Math.max(0, at - 1), at, 'latex'), mf.value);
+          if (r) {
+            e.preventDefault();
+            e.stopPropagation();
+            mf.executeCommand(['insert', r]);
+            return;
+          }
+        }
         if ((e.key === '(' || e.key === '[') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed && mf.position < mf.lastOffset) {
           // Typed before something (F|= … → F(x, y) = …): MathLive's smart fence would put the rest
           // of the line in brackets. A lone bracket instead, which the ) typed later closes.

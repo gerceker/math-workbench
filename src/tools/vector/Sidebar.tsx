@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { UNIT_MACROS, UNIT_SHORTCUTS, hatUnits } from './math/units';
+import { UNIT_MACROS, UNIT_SHORTCUTS, hatUnits, unitForKey } from './math/units';
 import { flushSync } from 'react-dom';
 import { useStore, type Row } from './store';
 import { prettyName, type LineResult } from './math/compile';
@@ -140,6 +140,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           macros={UNIT_MACROS}
           caretKey={caretKey}
           caretShift={caretShift}
+          keyInsert={unitForKey}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
           onBlur={() => {
