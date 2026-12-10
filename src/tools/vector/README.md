@@ -43,8 +43,8 @@ name (`F = a`) it is a field: the same arrow everywhere. Two vectors can't be mu
 product).
 
 A name that holds a vector, a field or a curve is written bold with an arrow, **a⃗** (`\vec{\mathbf{a}}`),
-wherever it appears; other names stay plain. Other lines update at once, the line being edited when you
-leave it. If a name stops being a vector (`a = 3`), the arrow comes off again.
+wherever it appears; other names stay plain. This happens as you type, in the line being edited too (the
+caret stays where it was). If a name stops being a vector (`a = 3`), the arrow comes off again.
 
 ### Curves
 

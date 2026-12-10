@@ -28,18 +28,16 @@ export default function App() {
   const key = rows.map((r) => r.latex).join('\u0000');
   const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000')), [key]);
 
-  // Names that hold vectors are written bold with an arrow (and others plain) in every line but the
-  // one being edited; that one when it is left.
-  const focusId = useStore((s) => s.focusId);
+  // Names that hold vectors are written bold with an arrow (and others plain) in every line, the one
+  // being typed in too (its caret stays put: see caretKey in the Sidebar).
   useEffect(() => {
     const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve' ? [r.name] : [])));
     const { rows, setLatex } = useStore.getState();
     for (const r of rows) {
-      if (r.id === focusId) continue;
       const d = decorateVectors(r.latex, names);
       if (d !== r.latex) setLatex(r.id, d);
     }
-  }, [results, focusId]);
+  }, [results]);
 
   const palette = CURVE_COLORS[theme];
   const colorOf: Record<string, string> = {};

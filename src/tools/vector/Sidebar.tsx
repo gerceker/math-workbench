@@ -8,6 +8,11 @@ import { fmtNum } from '../../shared/format';
 import { fmtT, parseT } from '../../shared/tvalue';
 import { FunctionsPanel } from '../../shared/FunctionsPanel';
 import { CATALOG } from './math/catalog';
+import { plainVectors } from './math/decorate';
+
+// The text before the caret, as it reads with vector names plain and without spaces: the same before
+// and after a line is restyled, so the caret can be put back.
+const caretKey = (latex: string) => plainVectors(latex).replace(/\s+/g, '');
 
 // Typing these words turns them into functions instead of a product of letters.
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
@@ -129,6 +134,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           focused={focused}
           shortcuts={SHORTCUTS}
           macros={UNIT_MACROS}
+          caretKey={caretKey}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
           onBlur={() => {

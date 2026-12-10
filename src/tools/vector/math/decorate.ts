@@ -10,14 +10,19 @@ const VERBATIM = new Set(['\\operatorname', '\\operatorname*', '\\mathrm', '\\te
 /** How a vector's name is written: bold with an arrow (Greek letters with \boldsymbol). */
 const decorated = (base: string) => (base.startsWith('\\') ? `\\vec{\\boldsymbol{${base}}}` : `\\vec{\\mathbf{${base}}}`);
 
-/** The line with every name in `vectors` (as the compiler names them: a, F_1, alpha) written as a
- *  vector, and every other name plain. Commands, text, \operatorname{…} and powers are left alone. */
-export function decorateVectors(latex: string, vectors: Set<string>): string {
-  // Plain first: \vec{\mathbf{a}}, \vec{a}, \mathbf{a} -> a (not \hat{\mathbf{k}}, a unit vector).
-  const plain = latex
+/** The line with every vector name back to a plain letter: \vec{\mathbf{a}}, \vec{a}, \mathbf{a} -> a
+ *  (not \hat{\mathbf{k}}, a unit vector). */
+export function plainVectors(latex: string): string {
+  return latex
     .replace(/\\vec\s*\{\s*\\(?:mathbf|boldsymbol|bm)\s*\{\s*(\\?[a-zA-Z]+)\s*\}\s*\}/g, '$1')
     .replace(/\\vec\s*\{\s*(\\?[a-zA-Z]+)\s*\}/g, '$1')
     .replace(/(?<!\\hat\{)\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z]|\\[a-zA-Z]+)\s*\}/g, (m, b: string) => (b.length === 1 || GREEK.has(b.slice(1)) ? b : m));
+}
+
+/** The line with every name in `vectors` (as the compiler names them: a, F_1, alpha) written as a
+ *  vector, and every other name plain. Commands, text, \operatorname{…} and powers are left alone. */
+export function decorateVectors(latex: string, vectors: Set<string>): string {
+  const plain = plainVectors(latex);
   const tokens = plain.match(/\\[a-zA-Z]+\*?|\\.|\s+|[^]/g) ?? [];
   let out = '';
   // The extent of a braced group or single token after position k (skipping spaces): [start, end].

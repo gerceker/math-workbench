@@ -29,6 +29,10 @@ type Props = {
   /** Commands of the tool's own, \\name -> how it is drawn. Each is one symbol in the line (the
    *  caret steps over it) and stays \\name in the value. Read when the field is created. */
   macros?: Record<string, string>;
+  /** What the text before the caret amounts to, for keeping the caret in place when the line is
+   *  rewritten from outside while it is being typed in (e.g. a name restyled); without it the caret
+   *  goes wherever MathLive puts it. */
+  caretKey?: (latex: string) => string;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and
@@ -137,10 +141,17 @@ export function MathInput(props: Props) {
     };
   }, []);
 
-  // External changes (e.g. slider drags) flow back into the field.
+  // External changes (e.g. slider drags) flow back into the field. In a field being typed in, the
+  // caret is put back where the text before it reads the same (by caretKey) as before the change.
   useEffect(() => {
     const mf = mfRef.current;
-    if (mf && mf.value !== props.value) mf.setValue(props.value, { silenceNotifications: true });
+    if (!mf || mf.value === props.value) return;
+    const key = cb.current.caretKey;
+    const before = key && mf.hasFocus() ? key(mf.getValue(0, mf.position, 'latex')) : null;
+    mf.setValue(props.value, { silenceNotifications: true });
+    if (key && before !== null)
+      for (let k = mf.lastOffset; k >= 0; k--)
+        if (key(mf.getValue(0, k, 'latex')) === before) { mf.position = k; break; }
   }, [props.value]);
 
   // A freshly created mathfield ignores focus() until MathLive has finished setting it up,
