@@ -8,7 +8,7 @@ import { FlowLayer } from '../../shared/plot2d/FlowLayer';
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
-import type { CurveItem, FieldItem } from './App';
+import type { CurveItem, FieldItem, VectorItem } from './App';
 import { curveArrow, sampleCurve } from './curves';
 
 type Probe = { x: number; y: number } | null;
@@ -46,7 +46,7 @@ function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
   return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
 }
 
-export function Plot2D({ fields, curves }: { fields: FieldItem[]; curves: CurveItem[] }) {
+export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[] }) {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const theme = useTheme((s) => s.theme);
@@ -133,7 +133,7 @@ export function Plot2D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
+        deps={[fields, curves, vectors, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
         drawUnder={(g, v) => {
           if (!fields.length) return;
           const scaleH = magnitudeScale(fields, v, z0);
@@ -193,7 +193,7 @@ export function Plot2D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
             }
           });
         }}
-        drawOver={(g, v) => drawCurves(g, v, curves, SCENE[theme].bg)}
+        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawVectors(g, v, vectors, SCENE[theme].bg); }}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
 
@@ -210,14 +210,15 @@ export function Plot2D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
             {(streams || flow) && <span className="vf-legend-note">{streams ? 'streamlines' : 'flow'} of {pretty(fields[0].name)}</span>}
           </div>
         )}
-        {curves.length > 0 && (
+        {curves.length + vectors.length > 0 && (
           <div className="vf-legend-list">
+            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{pretty(a.name)}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{pretty(c.name)}</span>)}
           </div>
         )}
         {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}
         {curves.some((c) => c.dim === 3) && <div className="vf-legend-note">3D curves: seen from above (x, y)</div>}
-        {!fields.length && !curves.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
 
       <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} />
@@ -260,6 +261,29 @@ function drawCurves(g: CanvasRenderingContext2D, v: View2D, curves: CurveItem[],
     g.stroke();
     g.fillStyle = c.color;
     g.fill();
+  }
+}
+
+/** Constant vectors: an arrow from the origin to (a₁, a₂), its name by the tip. A 3D vector is drawn
+ *  from above. */
+function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem[], bg: string) {
+  const ox = v.px(0), oy = v.py(0);
+  for (const a of vectors) {
+    const dx = v.px(a.value[0]) - ox, dy = v.py(a.value[1]) - oy;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) continue;
+    const ang = Math.atan2(dy, dx);
+    drawArrow(g, ox, oy, ang, len, bg, { fromTail: true, width: 6, head: Math.min(16, len * 0.5) + 2 });
+    drawArrow(g, ox, oy, ang, len, a.color, { fromTail: true, width: 3, head: Math.min(16, len * 0.5) });
+    g.font = 'italic 600 15px "Times New Roman", serif';
+    g.fillStyle = a.color;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const tx = ox + dx + Math.cos(ang) * 14, ty = oy + dy + Math.sin(ang) * 14;
+    g.lineWidth = 3;
+    g.strokeStyle = bg;
+    g.strokeText(pretty(a.name), tx, ty);
+    g.fillText(pretty(a.name), tx, ty);
   }
 }
 

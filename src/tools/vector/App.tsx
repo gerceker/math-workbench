@@ -11,6 +11,8 @@ import { Controls } from './Controls';
 
 /** A field to draw: its line, name, 2 or 3 components, and its colour (used when several are shown). */
 export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
+/** A constant vector (a = (1, 2)), drawn as one arrow from the origin. */
+export type VectorItem = { key: string; name: string; dim: 2 | 3; value: [number, number, number]; color: string };
 /** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
@@ -29,13 +31,15 @@ export default function App() {
   const colorOf: Record<string, string> = {};
   const fields: FieldItem[] = [];
   const curves: CurveItem[] = [];
+  const vectors: VectorItem[] = [];
   let n = 0;
   results.forEach((r, i) => {
-    if (r.kind !== 'field' && r.kind !== 'curve') return;
+    if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector') return;
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
-    if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
+    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, dim: r.dim, value: r.value, color });
+    else if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
     else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
   });
 
@@ -45,7 +49,7 @@ export default function App() {
       <div className="vf-workspace">
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
         <main className="vf-stage">
-          {view === '2d' ? <Plot2D fields={fields} curves={curves} /> : <Plot3D fields={fields} curves={curves} />}
+          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} />}
           <Controls fields={fields} />
         </main>
       </div>

@@ -71,6 +71,8 @@
 .vf-card.is-hidden math-field { opacity: 0.5; }
 .vf-meta { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .vf-swatch.curve { border-radius: 50%; }
+.vf-swatch.vector { clip-path: polygon(0 35%, 55% 35%, 55% 5%, 100% 50%, 55% 95%, 55% 65%, 0 65%); border-radius: 0; }
+.vf-legend-list i.vector { clip-path: polygon(0 35%, 55% 35%, 55% 5%, 100% 50%, 55% 95%, 55% 65%, 0 65%); border-radius: 0; }
 /* a curve's interval: a ≤ t ≤ b */
 .vf-t-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .vf-bound {

@@ -9,7 +9,7 @@ import { SCENE } from '../../shared/palette';
 import { SEQUENTIAL_LUT, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { Labels, type LabelItem } from '../../shared/plot3d/Labels';
 import { fmtNum } from '../../shared/format';
-import type { CurveItem, FieldItem } from './App';
+import type { CurveItem, FieldItem, VectorItem } from './App';
 import { curveArrow, sampleCurve, type P3 } from './curves';
 import { prettyName } from './math/compile';
 
@@ -42,7 +42,7 @@ function arrowGeometry() {
   return g;
 }
 
-export function Plot3D({ fields, curves }: { fields: FieldItem[]; curves: CurveItem[] }) {
+export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[] }) {
   const settings = useStore((s) => s.settings);
   const theme = useTheme((s) => s.theme);
   const C = SCENE[theme];
@@ -105,8 +105,17 @@ export function Plot3D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
       { p: [S * 1.08, -S, -S], text: roundTo(cy - R, R), cls: 'tick' },
       { p: [-S * 1.08, -S * 1.08, S], text: roundTo(cz + R, R), cls: 'tick' },
     );
+    // Each constant vector's name, a little past its tip.
+    if (inside(ax, ay) && Math.abs(az) <= S) {
+      for (const a of vectors) {
+        const len = Math.hypot(...a.value);
+        if (!(len > 0)) continue;
+        const f = 1 + (S * 0.12 * k) / len;
+        items.push({ p: [ax + (a.value[0] * f) / k, ay + (a.value[1] * f) / k, az + (a.value[2] * f) / k], text: prettyName(a.name), cls: 'axis-name', color: a.color });
+      }
+    }
     return items;
-  }, [R, cx, cy, cz, k]);
+  }, [R, cx, cy, cz, k, vectors]);
 
   return (
     <div className="vf-plot vf-plot3d">
@@ -135,6 +144,7 @@ export function Plot3D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
             />
           ))}
         {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
+        {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} />)}
         <Labels items={labels} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
         <WindowControls />
@@ -153,13 +163,14 @@ export function Plot3D({ fields, curves }: { fields: FieldItem[]; curves: CurveI
             {flow && <span className="vf-legend-note">flow of {prettyName(fields[0].name)}</span>}
           </div>
         )}
-        {curves.length > 0 && (
+        {curves.length + vectors.length > 0 && (
           <div className="vf-legend-list">
+            {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{prettyName(a.name)}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{prettyName(c.name)}</span>)}
           </div>
         )}
         {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
-        {!fields.length && !curves.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
       <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>
@@ -504,6 +515,30 @@ function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, numb
           <meshStandardMaterial color={curve.color} roughness={0.5} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+/** A constant vector: an arrow from the origin to a (scene units), when the origin is in the box. */
+function Vector3D({ vector, center, k }: { vector: VectorItem; center: [number, number, number]; k: number }) {
+  const [cx, cy, cz] = center;
+  const o = new THREE.Vector3(-cx / k, -cy / k, -cz / k);
+  if (Math.max(Math.abs(o.x), Math.abs(o.y), Math.abs(o.z)) > S) return null;
+  const d = new THREE.Vector3(...vector.value).divideScalar(k);
+  const len = d.length();
+  if (!(len > 1e-6)) return null;
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  const head = Math.min(len * 0.4, S * 0.14), r = S * 0.024;
+  return (
+    <group position={o} quaternion={q}>
+      <mesh position={[0, (len - head) / 2, 0]}>
+        <cylinderGeometry args={[r, r, len - head, 14]} />
+        <meshStandardMaterial color={vector.color} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, len - head / 2, 0]}>
+        <coneGeometry args={[r * 3, head, 20]} />
+        <meshStandardMaterial color={vector.color} roughness={0.5} />
+      </mesh>
     </group>
   );
 }

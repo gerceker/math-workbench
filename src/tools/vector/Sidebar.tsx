@@ -69,6 +69,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u î + v ĵ</code></dd>
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
+          <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>r = a + t b</code> a line</dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
           <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, Γ, erf, erfc, x!, γ, atan2, max, min</code> (all under <strong>ƒ Functions</strong>)</dd>
         </dl>
@@ -97,6 +98,15 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
             className={`vf-swatch ${row.hidden ? 'off' : ''} ${single ? 'magnitude' : ''}`}
             style={row.hidden || single ? undefined : { background: color }}
             title={row.hidden ? 'Show this field' : 'Hide this field'}
+            aria-pressed={!row.hidden}
+            onClick={() => toggleHidden(row.id)}
+          />
+        )}
+        {kind === 'vector' && (
+          <button
+            className={`vf-swatch vector ${row.hidden ? 'off' : ''}`}
+            style={row.hidden ? undefined : { background: color }}
+            title={row.hidden ? 'Show this vector' : 'Hide this vector'}
             aria-pressed={!row.hidden}
             onClick={() => toggleHidden(row.id)}
           />
@@ -144,6 +154,15 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
             {result.dim}D field · {prettyName(result.name)}
             {row.hidden && ' · hidden'}
           </div>
+        )}
+        {kind === 'vector' && (
+          <>
+            <div className="vf-readout">= ({result.value.slice(0, result.dim).map(fmtNum).join(', ')})</div>
+            <div className="vf-meta">
+              {result.dim}D vector · {prettyName(result.name)} · length {fmtNum(Math.hypot(...result.value))}
+              {row.hidden && ' · hidden'}
+            </div>
+          </>
         )}
         {kind === 'curve' && (
           <>

@@ -33,9 +33,19 @@ Other lines define names the fields can use:
 - `r = \sqrt{x^2+y^2}`: a variable that depends on x, y, z
 - `g(x, y) = x y`: a function, called as `g(x, y)` or `g(1, 2)`
 
+### Vectors
+
+Vectors can be named and used in other lines: `a = (2, 1)`, `b = î − 2ĵ`, then `F = a + (−y, x)`,
+`G = 2F`, `H = F / |F|`, `F = x a + y b`. They add, subtract, and multiply or divide by numbers; `|a|` is a
+length (a number). A named vector that does not depend on x, y, z and has a **lowercase** name is a constant
+vector: its card shows its value and length, and it is drawn as one arrow from the origin. With a capital
+name (`F = a`) it is a field: the same arrow everywhere. Two vectors can't be multiplied yet (no dot or cross
+product).
+
 ### Curves
 
-A list (or î ĵ k̂ sum) in t is a parametric curve, as in the complex grapher:
+A vector in t is a parametric curve, as in the complex grapher (also built from vectors: `r = a + t b` is a
+line):
 
 | | 2D | 3D |
 | --- | --- | --- |

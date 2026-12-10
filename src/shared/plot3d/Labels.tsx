@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import './Labels.css';
 
-export type LabelItem = { p: [number, number, number]; text: string; cls: string };
+export type LabelItem = { p: [number, number, number]; text: string; cls: string; color?: string };
 
 // DOM text labels pinned to 3D points (one CSS2D layer over the canvas).
 export function Labels({ items }: { items: LabelItem[] }) {
@@ -32,6 +32,7 @@ export function Labels({ items }: { items: LabelItem[] }) {
       const el = document.createElement('div');
       el.className = it.cls;
       el.textContent = it.text;
+      if (it.color) el.style.color = it.color;
       const o = new CSS2DObject(el);
       o.position.set(...it.p);
       return o;

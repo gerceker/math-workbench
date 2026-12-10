@@ -10,6 +10,9 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //   a value      a = 2             (a slider when it is a plain number)
 //   a variable   r = \sqrt{x^2 + y^2}     (depends on x, y, z; usable in fields)
 //   a function   g(x, y) = x y            (called as g(1, 2) or g(x, y))
+//   a vector     a = (2, 1)   a = 2 î + ĵ      (a constant with a lowercase name: one arrow from the
+//                                              origin; with a capital, F = (1, 0), a uniform field)
+//                vectors add, subtract and scale: F = a + (−y, x), G = 2F, H = F / |F|
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -28,7 +31,8 @@ export type Missing = { name: string; latex: string; label: string };
 export type LineResult =
   | { kind: 'empty' }
   | { kind: 'error'; error: string; missing?: Missing[] }
-  | { kind: 'field'; name: string; dim: 2 | 3; fn: FieldFn; components: number }
+  | { kind: 'field'; name: string; dim: 2 | 3; fn: FieldFn }
+  | { kind: 'vector'; name: string; dim: 2 | 3; value: [number, number, number] }
   | { kind: 'curve'; name: string; dim: 2 | 3; fn: CurveFn; param: string }
   | { kind: 'value'; name: string; value: number; slider: boolean }
   | { kind: 'variable'; name: string }
@@ -36,6 +40,9 @@ export type LineResult =
 
 type Env = { x: number; y: number; z: number; args: number[] };
 type Fn = (e: Env) => number;
+/** A compiled vector: its components (the third is 0 for a 2D one). */
+type Vec = { dim: 2 | 3; fs: [Fn, Fn, Fn] };
+const ZERO: Fn = () => 0;
 
 const AXES = new Set(['x', 'y', 'z']);
 const UNIT: Record<string, 0 | 1 | 2> = { i: 0, j: 1, k: 2 };
@@ -167,6 +174,31 @@ function mentions(j: Json, s: string): boolean {
   return j.some((c, k) => (k > 0 || typeof c !== 'string') && mentions(c, s));
 }
 
+/** Whether an expression is a vector (from its form, and the names that are vectors): a list or
+ *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
+function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
+  if (components(j)) return true;
+  const n = nameOf(j);
+  if (n !== null) return vecs.has(n);
+  if (!isArr(j)) return false;
+  const h = j[0], args = j.slice(1);
+  switch (h) {
+    case 'Add': case 'Subtract': case 'Negate': return args.some((a) => isVec(a, vecs, funcs));
+    case 'Divide': return isVec(args[0], vecs, funcs);
+    case 'Delimiter': { const items = delimited(j); return items.length === 1 && isVec(items[0], vecs, funcs); }
+    case 'Multiply': return args.some((a) => isVec(a, vecs, funcs));
+    case 'InvisibleOperator':
+      // a(…) with a a vector is a·(…); g(…) of a function is a number.
+      return args.some((a, k) => {
+        const name = nameOf(a);
+        if (name !== null && head(args[k + 1]) === 'Delimiter' && (funcs.has(name) || WORD[name] || UNARY[name])) return false;
+        if (head(a) === 'Delimiter' && k > 0 && nameOf(args[k - 1]) !== null && funcs.has(nameOf(args[k - 1])!)) return false;
+        return isVec(a, vecs, funcs);
+      });
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- lines
 
 type Def =
@@ -275,31 +307,24 @@ export function compileProgram(latexes: string[]): LineResult[] {
     try { L.def = parseLine(L.latex); } catch (e) { L.error = (e as Error).message; }
   }
 
-  // Names defined by the lines: values and variables (a = …), functions (g(x, y) = …). Field names
-  // are kept apart: a field is not a number.
+  // Names defined by the lines: values and variables (a = …), functions (g(x, y) = …), and vectors:
+  // fields and constant vectors (a = (1, 2), F(x, y) = …, G = 2a + F). A vector is not a number.
   const vars = new Map<string, Line>();
   const funcs = new Map<string, Line>();
-  const fieldNames = new Set<string>();
-  // Curves: a list in t (the parameter `param`); a line t = … makes t a number instead.
+  const vecLines = new Map<string, Line>(); // named vectors (fields and constants)
+  // Curves: a vector in t (the parameter `param`); a line t = … makes t a number instead.
   const curveParam = new Map<Line, string>();
   const curveNames = new Set<string>();
+  const vecNames = () => new Set(vecLines.keys());
   const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr));
   for (const L of lines) {
     const d = L.def;
-    if (!d || L.error) continue;
-    if (d.kind === 'expr') {
-      if (!tDefined && components(d.expr) && mentions(d.expr, 't')) curveParam.set(L, 't');
-      continue;
-    }
+    if (!d || L.error || d.kind === 'expr') continue;
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
-    if (d.kind === 'assign' && components(d.expr)) {
-      if (!tDefined && mentions(d.expr, 't')) { curveParam.set(L, 't'); curveNames.add(d.name); } else fieldNames.add(d.name);
-      continue;
-    }
     if (d.kind === 'func' && components(d.expr)) {
       if (d.params.length === 1 && !AXES.has(d.params[0])) { curveParam.set(L, d.params[0]); curveNames.add(d.name); continue; }
       if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates, F(x, y) or F(x, y, z); a curve one parameter, r(t)'; continue; }
-      fieldNames.add(d.name);
+      vecLines.set(d.name, L);
       continue;
     }
     const map = d.kind === 'assign' ? vars : funcs;
@@ -307,9 +332,24 @@ export function compileProgram(latexes: string[]): LineResult[] {
     if (WORD[d.name] || UNARY[d.name]) { L.error = `${d.name} is a built-in function`; continue; }
     map.set(d.name, L);
   }
+  // a = … lines that are vectors: written as one, or built from other vectors (G = 2a), in any order.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [name, L] of vars) {
+      const d = L.def as Extract<Def, { kind: 'assign' }>;
+      if (!isVec(d.expr, vecNames(), funcs)) continue;
+      vars.delete(name);
+      changed = true;
+      if (!tDefined && mentions(d.expr, 't')) { curveParam.set(L, 't'); curveNames.add(name); } else vecLines.set(name, L);
+    }
+  }
+  for (const L of lines) {
+    if (L.def?.kind === 'expr' && !L.error && !tDefined && mentions(L.def.expr, 't') && isVec(L.def.expr, vecNames(), funcs)) curveParam.set(L, 't');
+  }
 
   const assumed = new Set<string>(); // names taken as 1 while collecting every undefined name of a line
   const varCache = new Map<string, Fn>();
+  const vecCache = new Map<string, Vec>();
   const funcCache = new Map<string, { params: string[]; body: Fn }>();
   const visiting = new Set<string>();
 
@@ -324,6 +364,19 @@ export function compileProgram(latexes: string[]): LineResult[] {
       const f = node((L.def as Extract<Def, { kind: 'assign' }>).expr, []);
       varCache.set(name, f);
       return f;
+    } finally { visiting.delete(name); }
+  }
+  function compileVec(name: string): Vec {
+    const hit = vecCache.get(name);
+    if (hit) return hit;
+    if (visiting.has(name)) throw new Error(`${name} is defined in terms of itself`);
+    visiting.add(name);
+    try {
+      const L = vecLines.get(name)!;
+      if (L.error) throw new Error(`${name} has an error`);
+      const v = vec((L.def as Extract<Def, { kind: 'assign' | 'func' }>).expr, []);
+      vecCache.set(name, v);
+      return v;
     } finally { visiting.delete(name); }
   }
   function compileFunc(name: string) {
@@ -359,7 +412,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
       if (vars.has(n)) return compileVar(n);
       // γ is the Euler–Mascheroni constant, unless the list defines its own γ = …
       if (n === 'gamma') return () => EULER_GAMMA;
-      if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
+      if (vecLines.has(n)) throw new Error(`${n} is a vector: |${n}| is its length`);
       if (curveNames.has(n)) throw new Error(`${n} is a curve: use its components here`);
       if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
@@ -396,6 +449,14 @@ export function compileProgram(latexes: string[]): LineResult[] {
       case 'Mod': { const a = sub(0), b = sub(1); return (e) => { const x = a(e), m = b(e); return x - m * Math.floor(x / m); }; }
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
       case 'InvisibleOperator': return invisible(args, params);
+      case 'Abs': {
+        // |a| of a vector: its length.
+        if (args.length === 1 && isVec(args[0], vecNames(), funcs)) {
+          const v = vec(args[0], params);
+          return (e) => { const [a, b, c] = v.fs; return Math.hypot(a(e), b(e), c(e)); };
+        }
+        break;
+      }
       case 'Factorial': { const a = sub(0); return (e) => gamma(a(e) + 1); }
       case 'Apply': {
         // \sin^{-1}(x): Apply(InverseFunction(Sin), x)
@@ -432,7 +493,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
         // A built-in word, or a function the parser named (\exp( … ) comes as Exp then a bracket).
         const w = WORD[n] ?? (argFs.length === 1 ? UNARY[n] : undefined);
         if (w) { fs.push((e) => w(...argFs.map((f) => f(e)))); continue; }
-        if (fieldNames.has(n) || curveNames.has(n)) throw new Error(`${n} is a ${fieldNames.has(n) ? 'field' : 'curve'}: use its components here`);
+        if (vecLines.has(n) || curveNames.has(n)) throw new Error(`${n} is a ${vecLines.has(n) ? 'vector' : 'curve'}: use its components here`);
         // Not a function: a product, a·(…).
         const a = node(it, params);
         const inner = node(next, params);
@@ -444,12 +505,59 @@ export function compileProgram(latexes: string[]): LineResult[] {
     return (e) => { let s = 1; for (const f of fs) s *= f(e); return s; };
   }
 
-  /** A field from its components. */
-  function field(comps: Json[]): { fn: FieldFn; dim: 2 | 3 } {
-    const fs = comps.map((c) => node(c, []));
-    const dim = fs.length as 2 | 3;
+  /** A vector expression as three component functions (z = 0 for a 2D one): a list or î ĵ k̂ sum,
+   *  a vector's name, and sums, differences, multiples and quotients of those. */
+  function vec(j: Json, params: string[]): Vec {
+    const comps = components(j);
+    if (comps) {
+      const fs = comps.map((c) => node(c, params));
+      return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
+    }
+    const n = nameOf(j);
+    if (n !== null && vecLines.has(n) && !params.includes(n)) return compileVec(n);
+    if (n !== null && curveNames.has(n)) throw new Error(`${n} is a curve: it can't be used in another line yet`);
+    if (!isArr(j)) throw new Error("Can't read this as a vector");
+    const h = j[0], args = j.slice(1);
+    const vs = (h === 'Add' || h === 'Subtract' || h === 'Negate') ? args.map((a) => {
+      if (!isVec(a, vecNames(), funcs)) throw new Error("A vector and a number can't be added: write a vector like (a, b) or a î");
+      return vec(a, params);
+    }) : [];
+    const dimOf = (xs: Vec[]) => (xs.some((x) => x.dim === 3) ? 3 : 2) as 2 | 3;
+    const map3 = (f: (k: number) => Fn): Vec['fs'] => [f(0), f(1), f(2)];
+    switch (h) {
+      case 'Delimiter': {
+        const items = delimited(j);
+        if (items.length === 1) return vec(items[0], params);
+        break;
+      }
+      case 'Add': return { dim: dimOf(vs), fs: map3((k) => { const fs = vs.map((v) => v.fs[k]); return (e) => { let s = 0; for (const f of fs) s += f(e); return s; }; }) };
+      case 'Subtract': return { dim: dimOf(vs), fs: map3((k) => { const a = vs[0].fs[k], b = vs[1].fs[k]; return (e) => a(e) - b(e); }) };
+      case 'Negate': return { dim: vs[0].dim, fs: map3((k) => { const a = vs[0].fs[k]; return (e) => -a(e); }) };
+      case 'Multiply': case 'InvisibleOperator': {
+        // One vector factor times numbers: 2a, x F, \frac{1}{r} a.
+        const factors = args.filter((f) => head(f) !== 'HorizontalSpacing');
+        const at = factors.map((f) => isVec(f, vecNames(), funcs));
+        if (at.filter(Boolean).length !== 1) throw new Error("Two vectors can't be multiplied (yet): use their components");
+        const k = at.indexOf(true);
+        const v = vec(factors[k], params);
+        const rest = factors.filter((_, i) => i !== k);
+        if (!rest.length) return v;
+        const c = node(rest.length === 1 ? rest[0] : [h, ...rest], params);
+        return { dim: v.dim, fs: map3((q) => { const a = v.fs[q]; return (e) => c(e) * a(e); }) };
+      }
+      case 'Divide': {
+        if (isVec(args[1], vecNames(), funcs)) throw new Error("A vector can't divide: divide by its length, a / |a|");
+        const v = vec(args[0], params), c = node(args[1], params);
+        return { dim: v.dim, fs: map3((q) => { const a = v.fs[q]; return (e) => a(e) / c(e); }) };
+      }
+    }
+    throw new Error("Can't read this as a vector");
+  }
+
+  /** A field: a vector expression in x, y, z. */
+  function field(j: Json): { fn: FieldFn; dim: 2 | 3 } {
+    const { dim, fs: [fu, fv, fw] } = vec(j, []);
     const env: Env = { x: 0, y: 0, z: 0, args: [] };
-    const [fu, fv, fw] = fs;
     const fn: FieldFn = (x, y, z, out) => {
       env.x = x; env.y = y; env.z = z;
       out[0] = fu(env); out[1] = fv(env); out[2] = dim === 3 ? fw(env) : 0;
@@ -458,10 +566,9 @@ export function compileProgram(latexes: string[]): LineResult[] {
     return { fn, dim };
   }
 
-  /** A curve from its components in the parameter: it may not depend on x, y or z. */
-  function curve(comps: Json[], param: string): { fn: CurveFn; dim: 2 | 3 } {
-    const fs = comps.map((c) => node(c, [param]));
-    const dim = fs.length as 2 | 3;
+  /** A curve: a vector expression in its parameter; it may not depend on x, y or z. */
+  function curve(j: Json, param: string): { fn: CurveFn; dim: 2 | 3 } {
+    const { dim, fs } = vec(j, [param]);
     for (const f of fs) {
       const a = f({ x: 0, y: 0, z: 0, args: [0.613] }), b = f({ x: 0.731, y: -1.37, z: 0.517, args: [0.613] });
       if (!Object.is(a, b)) throw new Error(`A curve depends only on ${param}: use either x, y, z (a field) or ${param} (a curve)`);
@@ -484,7 +591,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
 
   // Unnamed fields, (u, v), are called F, F_1, F_2, … in order, and unnamed curves C, C_1, C_2, …,
   // skipping names other lines use.
-  const taken = new Set([...fieldNames, ...curveNames, ...vars.keys(), ...funcs.keys()]);
+  const taken = new Set([...vecLines.keys(), ...curveNames, ...vars.keys(), ...funcs.keys()]);
   const autoIndex: Record<string, number> = { F: 0, C: 0 };
   const autoName = new Map<Line, string>(); // a line keeps its name when it is built again
   const nextName = (base: 'F' | 'C', L: Line) => {
@@ -500,32 +607,38 @@ export function compileProgram(latexes: string[]): LineResult[] {
     const d = L.def!;
     const param = curveParam.get(L);
     if (param) {
-      const { fn, dim } = curve(components(d.expr)!, param);
+      const { fn, dim } = curve(d.expr, param);
       return { kind: 'curve', name: d.kind === 'expr' ? nextName('C', L) : d.name, dim, fn, param };
     }
     if (d.kind === 'expr') {
-      const comps = components(d.expr);
-      if (comps) {
-        const { fn, dim } = field(comps);
-        return { kind: 'field', name: nextName('F', L), dim, fn, components: comps.length };
+      if (isVec(d.expr, vecNames(), funcs)) {
+        const { fn, dim } = field(d.expr);
+        return { kind: 'field', name: nextName('F', L), dim, fn };
       }
       if (mentions(d.expr, 't') && !tDefined) throw new Error('Write a curve as a list in t: (x(t), y(t), z(t)) or x(t) î + y(t) ĵ + z(t) k̂');
       throw new Error('Write a field: (u, v), F = (u, v) or F = u î + v ĵ');
     }
     if (d.kind === 'func') {
-      const comps = components(d.expr);
-      if (comps) {
-        const { fn, dim } = field(comps);
+      if (vecLines.get(d.name) === L) {
+        const { fn, dim } = field(d.expr);
         if (d.params.length === 3 && dim === 2) throw new Error(`${d.name} has 2 components: write ${d.name}(x, y) = (u, v), or give it a third`);
-        return { kind: 'field', name: d.name, dim, fn, components: comps.length };
+        return { kind: 'field', name: d.name, dim, fn };
       }
       compileFunc(d.name);
       return { kind: 'function', name: d.name, params: d.params };
     }
-    const comps = components(d.expr);
-    if (comps) {
-      const { fn, dim } = field(comps);
-      return { kind: 'field', name: d.name, dim, fn, components: comps.length };
+    if (vecLines.get(d.name) === L) {
+      // A named vector. A constant one (no x, y, z) with a lowercase name, a = (1, 2), is a vector,
+      // drawn from the origin; a capital name is a field, as usual (F = a: the same arrow everywhere).
+      const v = compileVec(d.name);
+      const at = (x: number, y: number, z: number) => v.fs.map((f) => f({ x, y, z, args: [] }));
+      const p = at(0, 0, 0), q = at(0.731, -1.37, 0.517);
+      if (/^[a-z]/.test(d.name) && p.every((c, k) => Object.is(c, q[k]))) {
+        if (!p.every(Number.isFinite)) throw new Error(`${d.name} is not defined`);
+        return { kind: 'vector', name: d.name, dim: v.dim, value: [p[0], p[1], v.dim === 3 ? p[2] : 0] };
+      }
+      const { fn, dim } = field(d.expr);
+      return { kind: 'field', name: d.name, dim, fn };
     }
     const f = compileVar(d.name);
     if (varies(f)) return { kind: 'variable', name: d.name };
