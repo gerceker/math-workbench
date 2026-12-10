@@ -1,0 +1,486 @@
+import { ComputeEngine } from '@cortex-js/compute-engine';
+
+// The expression list of the vector field tool, compiled to plain JavaScript functions of x, y, z.
+//
+// A line is one of:
+//   a field      (u, v)            F = (u, v)        F(x, y) = (u, v)        F = u i + v j
+//                (u, v, w)         F = (u, v, w)     F(x, y, z) = (u, v, w)  F = u i + v j + w k
+//                (also \vec F, F_1, and i, j, k written as \hat i, \vec i or bold i)
+//   a value      a = 2             (a slider when it is a plain number)
+//   a variable   r = \sqrt{x^2 + y^2}     (depends on x, y, z; usable in fields)
+//   a function   g(x, y) = x y            (called as g(1, 2) or g(x, y))
+// The components of a field may use x, y, z, the names defined by other lines, and the usual
+// functions. In a field written with i, j, k those three are the unit vectors.
+
+type Json = unknown;
+const ce = new ComputeEngine();
+
+/** Writes F(x, y, z) into out; false where F is not defined there. */
+export type FieldFn = (x: number, y: number, z: number, out: [number, number, number]) => boolean;
+
+export type Missing = { name: string; latex: string; label: string };
+export type LineResult =
+  | { kind: 'empty' }
+  | { kind: 'error'; error: string; missing?: Missing[] }
+  | { kind: 'field'; name: string; dim: 2 | 3; fn: FieldFn; components: number }
+  | { kind: 'value'; name: string; value: number; slider: boolean }
+  | { kind: 'variable'; name: string }
+  | { kind: 'function'; name: string; params: string[] };
+
+type Env = { x: number; y: number; z: number; args: number[] };
+type Fn = (e: Env) => number;
+
+const AXES = new Set(['x', 'y', 'z']);
+const UNIT: Record<string, 0 | 1 | 2> = { i: 0, j: 1, k: 2 };
+
+// ---------------------------------------------------------------- reading MathJSON
+
+const isArr = (j: Json): j is Json[] => Array.isArray(j);
+const head = (j: Json) => (isArr(j) ? j[0] : null);
+
+// Names Compute Engine gives a meaning the user did not mean here.
+const RENAME: Record<string, string> = { CatalanConstant: 'G', GoldenRatio: 'phi', EulerGamma: 'gamma' };
+
+/** The name a node stands for: a, F, F_1, \vec F, x_{12}, α. Null if it is not a plain name. */
+function nameOf(j: Json): string | null {
+  if (typeof j === 'string') return RENAME[j] ?? j;
+  if (head(j) === 'OverVector' && isArr(j) && j.length === 2) return nameOf(j[1]);
+  if (head(j) === 'At' && isArr(j) && j.length === 3) {
+    const b = nameOf(j[1]), s = j[2];
+    if (b && (typeof s === 'number' || typeof s === 'string')) return `${b}_${s}`;
+  }
+  if (head(j) === 'Subscript' && isArr(j) && j.length === 3) {
+    const b = nameOf(j[1]), s = j[2];
+    if (b && (typeof s === 'number' || typeof s === 'string')) return `${b}_${s}`;
+  }
+  return null;
+}
+
+/** Name and parameters of a left side `F(x, y)` (also `\vec F(x, y)`), or null. */
+function callOf(j: Json): { name: string; args: Json[] } | null {
+  if (head(j) !== 'InvisibleOperator' || !isArr(j)) return null;
+  let parts = j.slice(1);
+  if (head(parts[0]) === 'OverVector' && isArr(parts[0]) && parts[0].length === 1) parts = parts.slice(1); // \vec F(x,y)
+  if (parts.length !== 2 || head(parts[1]) !== 'Delimiter') return null;
+  const name = nameOf(parts[0]);
+  if (!name) return null;
+  return { name, args: delimited(parts[1] as Json[]) };
+}
+
+/** The items of a parenthesised list: (a) -> [a], (a, b) -> [a, b]. */
+function delimited(d: Json[]): Json[] {
+  const inner = d[1];
+  if (inner === undefined) return [];
+  return head(inner) === 'Sequence' && isArr(inner) ? inner.slice(1) : [inner];
+}
+
+/** The unit vector a node is (i, \hat i, \vec i, bold i), or null. */
+function unitOf(j: Json): 0 | 1 | 2 | null {
+  let s: Json = j;
+  if ((head(s) === 'OverHat' || head(s) === 'OverVector') && isArr(s) && s.length === 2) s = s[1];
+  if (typeof s !== 'string') return null;
+  const base = s.replace(/_bold$/, '').replace(/^ImaginaryUnit$/, 'i');
+  return base in UNIT ? UNIT[base] : null;
+}
+
+/** u i + v j (+ w k) -> [u, v, w] (missing parts are 0), or null if it is not written that way. */
+function unitSum(j: Json): Json[] | null {
+  const terms: { sign: number; t: Json }[] = [];
+  const collect = (t: Json, sign: number) => {
+    if (head(t) === 'Add' && isArr(t)) t.slice(1).forEach((u) => collect(u, sign));
+    else if (head(t) === 'Subtract' && isArr(t)) { collect(t[1], sign); t.slice(2).forEach((u) => collect(u, -sign)); }
+    else if (head(t) === 'Negate' && isArr(t)) collect(t[1], -sign);
+    else terms.push({ sign, t });
+  };
+  collect(j, 1);
+  const parts: Json[][] = [[], [], []];
+  let any = false;
+  for (const { sign, t } of terms) {
+    // The unit vector is one factor of the term: y i, 2 x j, \frac{x}{r} i, (x + y) k, -i.
+    const factors = (head(t) === 'InvisibleOperator' || head(t) === 'Multiply') && isArr(t) ? t.slice(1) : [t];
+    const units = factors.map(unitOf);
+    const at = units.findIndex((u) => u !== null);
+    if (at < 0 || units.filter((u) => u !== null).length > 1) return null;
+    any = true;
+    const rest = factors.filter((f, k) => k !== at && head(f) !== 'HorizontalSpacing');
+    const coef: Json = rest.length === 0 ? 1 : rest.length === 1 ? rest[0] : ['Multiply', ...rest];
+    parts[units[at]!].push(sign < 0 ? ['Negate', coef] : coef);
+  }
+  if (!any) return null;
+  const dim = parts[2].length ? 3 : 2;
+  return parts.slice(0, dim).map((p) => (p.length === 0 ? 0 : p.length === 1 ? p[0] : ['Add', ...p]));
+}
+
+/** The components of a field written as (u, v), (u, v, w) or with i, j, k; null if it is not a field. */
+function components(j: Json): Json[] | null {
+  if (head(j) === 'Delimiter' && isArr(j)) {
+    const items = delimited(j);
+    if (items.length === 2 || items.length === 3) return items;
+    return null;
+  }
+  // A factor times a list: a(-y, x), \frac{1}{r}(x, y), 2 (1, 0): the factor multiplies each component.
+  if ((head(j) === 'InvisibleOperator' || head(j) === 'Multiply') && isArr(j)) {
+    const factors = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
+    const lists = factors.map((f) => (head(f) === 'Delimiter' && isArr(f) ? delimited(f) : null));
+    const at = lists.findIndex((l) => l !== null && (l.length === 2 || l.length === 3));
+    if (at >= 0 && at === factors.length - 1 && lists.filter((l) => l && l.length > 1).length === 1) {
+      const rest = factors.slice(0, at);
+      if (rest.length) return lists[at]!.map((c) => ['Multiply', ...rest, c]);
+    }
+  }
+  return unitSum(j);
+}
+
+// ---------------------------------------------------------------- lines
+
+type Def =
+  | { kind: 'expr'; expr: Json }
+  | { kind: 'assign'; name: string; expr: Json; latexName: string }
+  | { kind: 'func'; name: string; params: string[]; expr: Json };
+
+function normalize(latex: string) {
+  return latex
+    .replace(/\\left\\vert|\\left\\lvert|\\lvert/g, '\\left|')
+    .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
+    .replace(/\\placeholder\{\}/g, '')
+    .replace(/\\differentialD\s*/g, 'd')
+    .trim();
+}
+
+function parse(latex: string): Json {
+  const json = ce.parse(latex, { canonical: false }).json as Json;
+  const err = findError(json);
+  if (err) throw new Error(err);
+  return json;
+}
+function findError(j: Json): string | null {
+  if (!isArr(j)) return null;
+  if (j[0] === 'Error') {
+    const code = typeof j[1] === 'string' ? j[1].replace(/'/g, '') : 'syntax error';
+    return code === 'missing' ? 'Something is missing' : code === 'unexpected-command' ? 'Unknown command' : `Can't read this (${code})`;
+  }
+  for (const c of j.slice(1)) { const e = findError(c); if (e) return e; }
+  return null;
+}
+
+function parseLine(latex: string): Def {
+  const j = parse(latex);
+  if (head(j) === 'Equal' && isArr(j) && j.length === 3) {
+    const [, lhs, rhs] = j;
+    const name = nameOf(lhs);
+    if (name) return { kind: 'assign', name, expr: rhs, latexName: latex.split('=')[0].trim() };
+    const call = callOf(lhs);
+    if (call) {
+      const params = call.args.map(nameOf);
+      if (params.every((p): p is string => !!p)) return { kind: 'func', name: call.name, params, expr: rhs };
+    }
+    throw new Error('The left side should be a name, like F, a, or F(x, y)');
+  }
+  return { kind: 'expr', expr: j };
+}
+
+// ---------------------------------------------------------------- compiling expressions
+
+class UndefinedName extends Error {
+  readonly name: string;
+  constructor(name: string) {
+    super(`“${name}” is not defined`);
+    this.name = name;
+  }
+}
+
+const UNARY: Record<string, (a: number) => number> = {
+  Sin: Math.sin, Cos: Math.cos, Tan: Math.tan,
+  Cot: (a) => 1 / Math.tan(a), Sec: (a) => 1 / Math.cos(a), Csc: (a) => 1 / Math.sin(a),
+  Arcsin: Math.asin, Arccos: Math.acos, Arctan: Math.atan, Arccot: (a) => Math.atan(1 / a),
+  Sinh: Math.sinh, Cosh: Math.cosh, Tanh: Math.tanh, Coth: (a) => 1 / Math.tanh(a),
+  Sech: (a) => 1 / Math.cosh(a), Csch: (a) => 1 / Math.sinh(a),
+  Arsinh: Math.asinh, Arcosh: Math.acosh, Artanh: Math.atanh,
+  Exp: Math.exp, Ln: Math.log, Lb: Math.log2, Lg: Math.log10, Sqrt: Math.sqrt, Abs: Math.abs,
+  Floor: Math.floor, Ceil: Math.ceil, Ceiling: Math.ceil, Round: Math.round, Sign: Math.sign,
+  Square: (a) => a * a,
+};
+// Typed as words (\operatorname{…} or plain letters MathLive turned into a command).
+const WORD: Record<string, (...a: number[]) => number> = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, ln: Math.log, log: Math.log10, sqrt: Math.sqrt,
+  abs: Math.abs, sign: Math.sign, sgn: Math.sign, floor: Math.floor, ceil: Math.ceil, round: Math.round,
+  min: Math.min, max: Math.max, atan2: Math.atan2, arctan2: Math.atan2, mod: (a, b) => a - b * Math.floor(a / b),
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+};
+const CONST: Record<string, number> = { Pi: Math.PI, ExponentialE: Math.E, e: Math.E, Pi2: 2 * Math.PI, tau: 2 * Math.PI };
+
+export function compileProgram(latexes: string[]): LineResult[] {
+  type Line = { index: number; latex: string; empty?: boolean; error?: string; def?: Def };
+  const lines: Line[] = latexes.map((l, index) => ({ index, latex: normalize(l) }));
+  for (const L of lines) {
+    if (!L.latex) { L.empty = true; continue; }
+    try { L.def = parseLine(L.latex); } catch (e) { L.error = (e as Error).message; }
+  }
+
+  // Names defined by the lines: values and variables (a = …), functions (g(x, y) = …). Field names
+  // are kept apart: a field is not a number.
+  const vars = new Map<string, Line>();
+  const funcs = new Map<string, Line>();
+  const fieldNames = new Set<string>();
+  for (const L of lines) {
+    const d = L.def;
+    if (!d || L.error || d.kind === 'expr') continue;
+    if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
+    if (d.kind === 'assign' && components(d.expr)) { fieldNames.add(d.name); continue; }
+    if (d.kind === 'func' && components(d.expr)) {
+      if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates: F(x, y) or F(x, y, z)'; continue; }
+      fieldNames.add(d.name);
+      continue;
+    }
+    const map = d.kind === 'assign' ? vars : funcs;
+    if (map.has(d.name) || (d.kind === 'assign' ? funcs : vars).has(d.name)) { L.error = `${d.name} is defined twice`; continue; }
+    if (WORD[d.name] || UNARY[d.name]) { L.error = `${d.name} is a built-in function`; continue; }
+    map.set(d.name, L);
+  }
+
+  const assumed = new Set<string>(); // names taken as 1 while collecting every undefined name of a line
+  const varCache = new Map<string, Fn>();
+  const funcCache = new Map<string, { params: string[]; body: Fn }>();
+  const visiting = new Set<string>();
+
+  function compileVar(name: string): Fn {
+    const hit = varCache.get(name);
+    if (hit) return hit;
+    if (visiting.has(name)) throw new Error(`${name} is defined in terms of itself`);
+    visiting.add(name);
+    try {
+      const L = vars.get(name)!;
+      if (L.error) throw new Error(`${name} has an error`);
+      const f = node((L.def as Extract<Def, { kind: 'assign' }>).expr, []);
+      varCache.set(name, f);
+      return f;
+    } finally { visiting.delete(name); }
+  }
+  function compileFunc(name: string) {
+    const hit = funcCache.get(name);
+    if (hit) return hit;
+    if (visiting.has(name)) throw new Error(`${name} is defined in terms of itself`);
+    visiting.add(name);
+    try {
+      const L = funcs.get(name)!;
+      if (L.error) throw new Error(`${name} has an error`);
+      const d = L.def as Extract<Def, { kind: 'func' }>;
+      const r = { params: d.params, body: node(d.expr, d.params) };
+      funcCache.set(name, r);
+      return r;
+    } finally { visiting.delete(name); }
+  }
+
+  /** A node as a function of the environment. `params`: the names that are arguments here. */
+  function node(j: Json, params: string[]): Fn {
+    if (typeof j === 'number') return () => j;
+    if (typeof j === 'object' && j !== null && !isArr(j) && 'num' in (j as object)) {
+      const v = parseFloat((j as { num: string }).num);
+      return () => v;
+    }
+    const n = nameOf(j);
+    if (n !== null) {
+      const p = params.indexOf(n);
+      if (p >= 0) return (e) => e.args[p];
+      if (n === 'x') return (e) => e.x;
+      if (n === 'y') return (e) => e.y;
+      if (n === 'z') return (e) => e.z;
+      if (n in CONST) { const v = CONST[n]; return () => v; }
+      if (vars.has(n)) return compileVar(n);
+      if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
+      if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u i + v j`);
+      if (assumed.has(n)) return () => 1;
+      throw new UndefinedName(n);
+    }
+    if (!isArr(j)) throw new Error("Can't read this");
+    const h = j[0] as string;
+    const args = j.slice(1);
+    const sub = (k: number) => node(args[k], params);
+    switch (h) {
+      case 'Delimiter': {
+        const items = delimited(j);
+        if (items.length !== 1) throw new Error('A list (a, b) is only a field: F = (u, v)');
+        return node(items[0], params);
+      }
+      case 'Add': { const fs = args.map((a) => node(a, params)); return (e) => { let s = 0; for (const f of fs) s += f(e); return s; }; }
+      case 'Subtract': { const a = sub(0), b = sub(1); return (e) => a(e) - b(e); }
+      case 'Negate': { const a = sub(0); return (e) => -a(e); }
+      case 'Multiply': { const fs = args.map((a) => node(a, params)); return (e) => { let s = 1; for (const f of fs) s *= f(e); return s; }; }
+      case 'Divide': case 'Rational': { const a = sub(0), b = sub(1); return (e) => a(e) / b(e); }
+      case 'Power': {
+        const a = sub(0), b = sub(1);
+        return (e) => Math.pow(a(e), b(e));
+      }
+      case 'Sqrt': { const a = sub(0); return (e) => Math.sqrt(a(e)); }
+      case 'Root': { const a = sub(0), n = sub(1); return (e) => { const v = a(e), k = n(e); return v < 0 && k % 2 === 1 ? -Math.pow(-v, 1 / k) : Math.pow(v, 1 / k); }; }
+      case 'Log': {
+        const a = sub(0);
+        if (args.length > 1) { const b = sub(1); return (e) => Math.log(a(e)) / Math.log(b(e)); }
+        return (e) => Math.log10(a(e));
+      }
+      case 'Max': case 'Min': { const fs = args.map((a) => node(a, params)); const m = h === 'Max' ? Math.max : Math.min; return (e) => m(...fs.map((f) => f(e))); }
+      case 'Mod': { const a = sub(0), b = sub(1); return (e) => { const x = a(e), m = b(e); return x - m * Math.floor(x / m); }; }
+      case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
+      case 'InvisibleOperator': return invisible(args, params);
+      case 'Sequence': throw new Error('A list (a, b) is only a field: F = (u, v)');
+      case 'Equal': throw new Error('Only one = in a line');
+    }
+    if (UNARY[h] && args.length === 1) { const a = sub(0), f = UNARY[h]; return (e) => f(a(e)); }
+    throw new Error(`Unknown: ${h}`);
+  }
+
+  /** Products written side by side (2xy, x\sin y) and calls: g(x, y), \operatorname{max}(a, b). */
+  function invisible(items: Json[], params: string[]): Fn {
+    const fs: Fn[] = [];
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k];
+      if (head(it) === 'HorizontalSpacing') continue;
+      const next = items[k + 1];
+      const n = nameOf(it) ?? (head(it) === 'Operator' || head(it) === 'OperatorName' ? nameOf((it as Json[])[1]) : null);
+      if (n && head(next) === 'Delimiter') {
+        // A call: a function of the list, or a built-in word.
+        const argFs = delimited(next as Json[]).map((a) => node(a, params));
+        k++;
+        if (funcs.has(n)) {
+          const F = compileFunc(n);
+          if (F.params.length !== argFs.length) throw new Error(`${n} takes ${F.params.length} argument${F.params.length === 1 ? '' : 's'}`);
+          const body = F.body;
+          fs.push((e) => body({ x: e.x, y: e.y, z: e.z, args: argFs.map((f) => f(e)) }));
+          continue;
+        }
+        if (WORD[n]) { const w = WORD[n]; fs.push((e) => w(...argFs.map((f) => f(e)))); continue; }
+        if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
+        // Not a function: a product, a·(…).
+        const a = node(it, params);
+        const inner = node(next, params);
+        fs.push((e) => a(e) * inner(e));
+        continue;
+      }
+      fs.push(node(it, params));
+    }
+    return (e) => { let s = 1; for (const f of fs) s *= f(e); return s; };
+  }
+
+  /** A field from its components. */
+  function field(comps: Json[]): { fn: FieldFn; dim: 2 | 3 } {
+    const fs = comps.map((c) => node(c, []));
+    const dim = fs.length as 2 | 3;
+    const env: Env = { x: 0, y: 0, z: 0, args: [] };
+    const [fu, fv, fw] = fs;
+    const fn: FieldFn = (x, y, z, out) => {
+      env.x = x; env.y = y; env.z = z;
+      out[0] = fu(env); out[1] = fv(env); out[2] = dim === 3 ? fw(env) : 0;
+      return Number.isFinite(out[0]) && Number.isFinite(out[1]) && Number.isFinite(out[2]);
+    };
+    return { fn, dim };
+  }
+
+  /** Whether a compiled expression changes with x, y or z (tried at two points). */
+  const varies = (f: Fn) => {
+    const a = f({ x: 0, y: 0, z: 0, args: [] }), b = f({ x: 0.731, y: -1.37, z: 0.517, args: [] });
+    return !Object.is(a, b);
+  };
+
+  // Unnamed fields, (u, v), are called F, F_1, F_2, … in order, skipping names other lines use.
+  const taken = new Set([...fieldNames, ...vars.keys(), ...funcs.keys()]);
+  let autoIndex = 0;
+  const nextName = () => {
+    for (;;) {
+      const n = autoIndex === 0 ? 'F' : `F_${autoIndex}`;
+      autoIndex++;
+      if (!taken.has(n)) { taken.add(n); return n; }
+    }
+  };
+  const build = (L: Line): LineResult => {
+    const d = L.def!;
+    if (d.kind === 'expr') {
+      const comps = components(d.expr);
+      if (comps) {
+        const { fn, dim } = field(comps);
+        return { kind: 'field', name: nextName(), dim, fn, components: comps.length };
+      }
+      throw new Error('Write a field: (u, v), F = (u, v) or F = u i + v j');
+    }
+    if (d.kind === 'func') {
+      const comps = components(d.expr);
+      if (comps) {
+        const { fn, dim } = field(comps);
+        if (d.params.length === 3 && dim === 2) throw new Error(`${d.name} has 2 components: write ${d.name}(x, y) = (u, v), or give it a third`);
+        return { kind: 'field', name: d.name, dim, fn, components: comps.length };
+      }
+      compileFunc(d.name);
+      return { kind: 'function', name: d.name, params: d.params };
+    }
+    const comps = components(d.expr);
+    if (comps) {
+      const { fn, dim } = field(comps);
+      return { kind: 'field', name: d.name, dim, fn, components: comps.length };
+    }
+    const f = compileVar(d.name);
+    if (varies(f)) return { kind: 'variable', name: d.name };
+    const value = f({ x: 0, y: 0, z: 0, args: [] });
+    const slider = typeof d.expr === 'number' || (head(d.expr) === 'Negate' && typeof (d.expr as Json[])[1] === 'number')
+      || (typeof d.expr === 'object' && d.expr !== null && !isArr(d.expr) && 'num' in (d.expr as object));
+    return { kind: 'value', name: d.name, value, slider };
+  };
+
+  return lines.map((L): LineResult => {
+    if (L.empty) return { kind: 'empty' };
+    if (L.error) return { kind: 'error', error: L.error };
+    try {
+      return build(L);
+    } catch (e) {
+      if (!(e instanceof UndefinedName)) return { kind: 'error', error: (e as Error).message };
+      // Every undefined name of the line, not just the first: try again with them taken as 1.
+      const names = [e.name];
+      for (let k = 0; k < 12; k++) {
+        assumed.add(names[names.length - 1]);
+        varCache.clear(); funcCache.clear();
+        try { build(L); break; } catch (e2) {
+          if (!(e2 instanceof UndefinedName) || names.includes(e2.name)) break;
+          names.push(e2.name);
+        }
+      }
+      assumed.clear(); varCache.clear(); funcCache.clear();
+      const missing = names.map((n) => ({ name: n, latex: nameLatex(n), label: prettyName(n) }));
+      const shown = names.map((n) => `“${n}”`);
+      const error = shown.length === 1 ? `${shown[0]} is not defined`
+        : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]} are not defined`;
+      return { kind: 'error', error, missing };
+    }
+  });
+}
+
+const GREEK = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu',
+  'nu', 'xi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega']);
+/** The LaTeX of a name, for “name = 1” lines: a_1 -> a_{1}, alpha -> \alpha. */
+function nameLatex(name: string) {
+  const m = /^([A-Za-z]+)(?:_(.+))?$/.exec(name);
+  if (!m) return name;
+  const base = GREEK.has(m[1]) ? `\\${m[1]}` : m[1];
+  return m[2] !== undefined ? `${base}_{${m[2]}}` : base;
+}
+
+/** Divergence and curl of a field at a point, by central differences. In 2D the curl is the
+ *  z component, ∂v/∂x − ∂u/∂y; in 3D it is the vector (∂w/∂y − ∂v/∂z, ∂u/∂z − ∂w/∂x, ∂v/∂x − ∂u/∂y). */
+export function divCurl(fn: FieldFn, dim: 2 | 3, x: number, y: number, z: number, scale: number) {
+  const h = Math.max(1e-7, scale * 1e-5) * Math.max(1, Math.hypot(x, y, z) / scale);
+  const a: [number, number, number] = [0, 0, 0], b: [number, number, number] = [0, 0, 0];
+  const d = (axis: 0 | 1 | 2): [number, number, number] | null => {
+    const p = [x, y, z], q = [x, y, z];
+    p[axis] += h; q[axis] -= h;
+    if (!fn(p[0], p[1], p[2], a) || !fn(q[0], q[1], q[2], b)) return null;
+    return [(a[0] - b[0]) / (2 * h), (a[1] - b[1]) / (2 * h), (a[2] - b[2]) / (2 * h)];
+  };
+  const dx = d(0), dy = d(1), dz = dim === 3 ? d(2) : [0, 0, 0] as [number, number, number];
+  if (!dx || !dy || !dz) return null;
+  const div = dx[0] + dy[1] + (dim === 3 ? dz[2] : 0);
+  const curl: [number, number, number] = [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]];
+  return { div, curl };
+}
+
+const SUB: Record<string, string> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+/** A name for display: F_1 -> F₁, F_ab -> F_ab. */
+export function prettyName(name: string) {
+  return name.replace(/_(\w+)$/, (_, s: string) => (/^\d+$/.test(s) ? [...s].map((c) => SUB[c]).join('') : `_${s}`));
+}

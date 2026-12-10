@@ -2,6 +2,16 @@ import { useEffect, useRef } from 'react';
 import { MathfieldElement } from 'mathlive';
 import './MathInput.css';
 
+// The on-screen math keyboard (touch screens) covers the bottom of the page: each tool's layout leaves
+// room for it (padding-bottom: var(--kb-h)), so the expression being typed stays in view.
+{
+  const kb = (window as unknown as { mathVirtualKeyboard?: EventTarget & { visible: boolean; boundingRect: DOMRect } }).mathVirtualKeyboard;
+  kb?.addEventListener('geometrychange', () => {
+    document.documentElement.style.setProperty('--kb-h', `${kb.visible ? kb.boundingRect.height : 0}px`);
+  });
+}
+
+
 type Props = {
   id: string;
   value: string;

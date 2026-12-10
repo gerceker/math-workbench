@@ -1,0 +1,81 @@
+import { useMemo } from 'react';
+import { useStore } from './store';
+import { compileProgram, type FieldFn, type LineResult } from './math/compile';
+import { useTheme } from '../../shared/theme';
+import { CURVE_COLORS } from '../../shared/palette';
+import { Logo, ThemeButton } from '../../shared/chrome';
+import { Sidebar } from './Sidebar';
+import { Plot2D } from './Plot2D';
+import { Plot3D } from './Plot3D';
+import { Controls } from './Controls';
+
+/** A field to draw: its line, name, 2 or 3 components, and its colour (used when several are shown). */
+export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
+
+export default function App() {
+  const rows = useStore((s) => s.rows);
+  const view = useStore((s) => s.settings.view);
+  const theme = useTheme((s) => s.theme);
+
+  // Compile only when the text of the lines changes (not on focus or hide).
+  const key = rows.map((r) => r.latex).join('\u0000');
+  const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000')), [key]);
+
+  const palette = CURVE_COLORS[theme];
+  const colorOf: Record<string, string> = {};
+  const fields: FieldItem[] = [];
+  let n = 0;
+  results.forEach((r, i) => {
+    if (r.kind !== 'field') return;
+    const color = (colorOf[rows[i].id] = palette[n++ % palette.length]);
+    if (!rows[i].hidden) fields.push({ key: rows[i].id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
+  });
+
+  return (
+    <div className="vf-shell">
+      <TopBar />
+      <div className="vf-workspace">
+        <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
+        <main className="vf-stage">
+          {view === '2d' ? <Plot2D fields={fields} /> : <Plot3D fields={fields} />}
+          <Controls fields={fields} />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+const HINT = {
+  '2d': 'drag · move   scroll · zoom at cursor   hover · probe',
+  '3d': 'drag · orbit   scroll · zoom at cursor   right-drag · pan',
+};
+
+function TopBar() {
+  const view = useStore((s) => s.settings.view);
+  const set = useStore((s) => s.setSettings);
+  return (
+    <header className="vf-topbar">
+      <div className="vf-brand">
+        <Logo link />
+        <span className="vf-brand-sep" aria-hidden="true" />
+        <span className="vf-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 18 13 9" /><path d="M9 9h4v4" /><path d="M13 20l6-6" /><path d="M16 14h3v3" /><path d="M5 9l4-4" /><path d="M6 5h3v3" />
+          </svg>
+        </span>
+        <span className="vf-wordmark">vector<span>fields</span></span>
+      </div>
+      <div className="vf-seg vf-views" role="radiogroup" aria-label="View">
+        {(['2d', '3d'] as const).map((k) => (
+          <button key={k} role="radio" aria-checked={view === k} className={view === k ? 'on' : ''} onClick={() => set({ view: k })}>
+            {k.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <div className="vf-topbar-right">
+        <div className="vf-hint">{HINT[view]}</div>
+        <ThemeButton />
+      </div>
+    </header>
+  );
+}

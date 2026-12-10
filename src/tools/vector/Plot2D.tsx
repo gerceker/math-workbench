@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from './store';
+import { useTheme } from '../../shared/theme';
+import { SEQUENTIAL_LUT, lutCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
+import { View2DCanvas, drawArrow, viewScale, type View2D } from '../../shared/plot2d/View2D';
+import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
+import { fmtNum } from '../../shared/format';
+import { divCurl, prettyName as pretty } from './math/compile';
+import type { FieldItem } from './App';
+
+type Probe = { x: number; y: number } | null;
+
+/** A field on the plane: (u, v), or a 3D field's (u, v) on the plane z = zSlice. */
+function planar(f: FieldItem, zSlice: number): Field2D {
+  const t: [number, number, number] = [0, 0, 0];
+  return (x, y, out) => {
+    const ok = f.fn(x, y, zSlice, t);
+    out[0] = t[0]; out[1] = t[1];
+    return ok;
+  };
+}
+
+/** A colour scale for |F|: about the 95th percentile of |F| over the view (a few outliers near a
+ *  singularity don't wash everything out), rounded to a tidy number. */
+function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
+  const ms: number[] = [];
+  const t: [number, number, number] = [0, 0, 0];
+  const N = 24;
+  for (const f of fields) {
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) {
+        const x = v.x0 + ((i + 0.5) / N) * (v.x1 - v.x0), y = v.y0 + ((j + 0.5) / N) * (v.y1 - v.y0);
+        if (f.fn(x, y, zSlice, t)) ms.push(Math.hypot(t[0], t[1]));
+      }
+    }
+  }
+  if (!ms.length) return 1;
+  ms.sort((a, b) => a - b);
+  const m = ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))];
+  if (!(m > 0)) return 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(m)));
+  const k = m / mag;
+  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
+}
+
+export function Plot2D({ fields }: { fields: FieldItem[] }) {
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  const theme = useTheme((s) => s.theme);
+  const lut = SEQUENTIAL_LUT[theme];
+  const host = useRef<HTMLDivElement>(null);
+  const [probe, setProbe] = useState<Probe>(null);
+  const [H, setH] = useState(1);
+  const single = fields.length === 1;
+  const streams = settings.style2d === 'streams';
+
+  // Streamlines are traced again only when the view or the field changes, and while the view moves
+  // (drag, wheel) the last picture is moved along until it has been still for a moment.
+  const cache = useRef<{ look: string; view: string; fn: unknown; scale: number; ox: number; oy: number; img: HTMLCanvasElement } | null>(null);
+  const settle = useRef({ timer: 0, view: '' });
+  const [version, setVersion] = useState(0);
+  useEffect(() => () => clearTimeout(settle.current.timer), []);
+
+  // Wheel and pinch zoom about the pointer (the view itself slides with one finger or the mouse).
+  useEffect(() => {
+    const el = host.current!;
+    const zoomAt = (factor: number, clientX: number, clientY: number) => {
+      const s = useStore.getState().settings;
+      const r = el.getBoundingClientRect();
+      const scale = viewScale(r.width, r.height, s.range);
+      const px = s.centerX + (clientX - r.left - r.width / 2) / scale;
+      const py = s.centerY - (clientY - r.top - r.height / 2) / scale;
+      const f = Math.min(1e5, Math.max(1e-4, s.range * factor)) / s.range;
+      setSettings({ range: s.range * f, centerX: px - (px - s.centerX) * f, centerY: py - (py - s.centerY) * f });
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), e.clientX, e.clientY);
+    };
+    let pinch: { d: number; x: number; y: number } | null = null;
+    const two = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    };
+    const onTouchStart = (e: TouchEvent) => { if (e.touches.length === 2) pinch = two(e); };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !pinch) return;
+      e.preventDefault();
+      const now = two(e);
+      zoomAt(pinch.d / now.d, now.x, now.y);
+      // Two fingers moving together slide the view.
+      const s = useStore.getState().settings, r = el.getBoundingClientRect();
+      const scale = viewScale(r.width, r.height, s.range);
+      setSettings({ centerX: s.centerX - (now.x - pinch.x) / scale, centerY: s.centerY + (now.y - pinch.y) / scale });
+      pinch = now;
+    };
+    const onTouchEnd = (e: TouchEvent) => { if (e.touches.length < 2) pinch = null; };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [setSettings]);
+
+  const z0 = settings.zSlice;
+  const any3D = fields.some((f) => f.dim === 3);
+
+  return (
+    <div className="vf-plot" ref={host}>
+      <View2DCanvas
+        settings={settings}
+        onPan={setSettings}
+        real
+        names={['x', 'y']}
+        marker={probe}
+        deps={[fields, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
+        drawUnder={(g, v) => {
+          if (!fields.length) return;
+          const scaleH = magnitudeScale(fields, v, z0);
+          if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
+          if (streams) {
+            const f = fields[0];
+            const dpr = g.getTransform().a || 1;
+            const look = `${v.w}|${v.h}|${settings.density2d}|${dpr}|${theme}|${z0}|${single ? 'mag' : f.color}`;
+            const view = `${v.scale}|${v.ox}|${v.oy}`;
+            const c = cache.current;
+            const same = !!c && c.fn === f.fn && c.look === look;
+            if (same && c.view === view) { g.drawImage(c.img, 0, 0, v.w, v.h); return; }
+            if (same && settle.current.view !== view) {
+              const k = v.scale / c.scale;
+              g.drawImage(c.img, v.ox - c.ox * k, v.oy - c.oy * k, v.w * k, v.h * k);
+              clearTimeout(settle.current.timer);
+              settle.current.timer = window.setTimeout(() => { settle.current.view = view; setVersion((n) => n + 1); }, 150);
+              return;
+            }
+            const lines = computeStreamlines(planar(f, z0), v, Math.max(6, settings.density2d * 0.7));
+            const img = document.createElement('canvas');
+            img.width = Math.max(1, Math.round(v.w * dpr)); img.height = Math.max(1, Math.round(v.h * dpr));
+            const ig = img.getContext('2d')!;
+            ig.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // Several fields: the first one's lines, in its colour (the others would cross them).
+            drawStreamlines(ig, lines, single ? lut : solidLut(f.color), scaleH);
+            cache.current = { look, view, fn: f.fn, scale: v.scale, ox: v.ox, oy: v.oy, img };
+            settle.current.view = view;
+            g.drawImage(img, 0, 0, v.w, v.h);
+            return;
+          }
+          // Arrows on a fixed lattice of the plane, so they slide with it when dragging.
+          const n = settings.density2d, cell = (2 * settings.range) / n;
+          const i0 = Math.floor(v.x0 / cell) - 1, i1 = Math.ceil(v.x1 / cell);
+          const j0 = Math.floor(v.y0 / cell) - 1, j1 = Math.ceil(v.y1 / cell);
+          const t: [number, number, number] = [0, 0, 0];
+          // Several fields: each on the lattice shifted a little along the diagonal, with shorter
+          // arrows, so they sit side by side instead of on top of each other.
+          const nf = fields.length, shrink = 1 / Math.sqrt(nf);
+          fields.forEach((f, k) => {
+            const shift = nf > 1 ? ((k + 0.5) / nf - 0.5) * cell * 0.8 : 0;
+            for (let j = j0; j <= j1; j++) {
+              const y = (j + 0.5) * cell + shift;
+              for (let i = i0; i <= i1; i++) {
+                const x = (i + 0.5) * cell + shift;
+                let ok = false;
+                try { ok = f.fn(x, y, z0, t); } catch { ok = false; }
+                if (!ok) continue;
+                const m = Math.hypot(t[0], t[1]);
+                if (m === 0) continue;
+                const len = cell * v.scale * shrink * (settings.scaled ? 0.92 * Math.min(1, m / scaleH) : 0.78);
+                if (len < 1.5) continue;
+                const color = single ? lutCss(lut, sequentialIndex(m, scaleH)) : f.color;
+                drawArrow(g, v.px(x), v.py(y), Math.atan2(-t[1], t[0]), len, color);
+              }
+            }
+          });
+        }}
+        onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
+      />
+
+      <div className="vf-legend">
+        {single || streams ? (
+          <div className="vf-legend-bar">
+            <div className="bar" style={{ background: single ? sequentialCss(theme) : fields[0]?.color }} />
+            <div className="ticks"><span>0</span><span>|F| {fmtNum(H)}</span></div>
+          </div>
+        ) : null}
+        {!single && fields.length > 0 && (
+          <div className="vf-legend-list">
+            {fields.map((f) => <span key={f.key}><i style={{ background: f.color }} />{pretty(f.name)}</span>)}
+            {streams && <span className="vf-legend-note">streamlines of {pretty(fields[0].name)}</span>}
+          </div>
+        )}
+        {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}
+        {!fields.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+      </div>
+
+      <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} />
+    </div>
+  );
+}
+
+
+/** A one-colour table, for streamlines drawn in a field's own colour. */
+function solidLut(css: string): Float32Array {
+  const m = /^#?([0-9a-f]{6})$/i.exec(css);
+  const n = m ? parseInt(m[1], 16) : 0x888888;
+  const lut = new Float32Array(256 * 3);
+  for (let k = 0; k < 256; k++) {
+    lut[3 * k] = ((n >> 16) & 255) / 255; lut[3 * k + 1] = ((n >> 8) & 255) / 255; lut[3 * k + 2] = (n & 255) / 255;
+  }
+  return lut;
+}
+
+const fmtVec = (v: number[]) => `(${v.map(fmtNum).join(', ')})`;
+
+/** The values at the pointer: F, |F|, ∇·F and ∇×F of each shown field. */
+function ProbeCard({ probe, fields, z, scale }: { probe: Probe; fields: FieldItem[]; z: number; scale: number }) {
+  if (!probe || !fields.length) {
+    return <div className="vf-probe idle">{fields.length ? 'Hover the plane to read the field' : ''}</div>;
+  }
+  const t: [number, number, number] = [0, 0, 0];
+  return (
+    <div className="vf-probe">
+      <div className="vf-probe-at">at ({fmtNum(probe.x)}, {fmtNum(probe.y)}{fields.some((f) => f.dim === 3) ? `, ${fmtNum(z)}` : ''})</div>
+      {fields.slice(0, 3).map((f) => {
+        const ok = f.fn(probe.x, probe.y, z, t);
+        const dc = ok ? divCurl(f.fn, f.dim, probe.x, probe.y, z, scale) : null;
+        const F = f.dim === 3 ? [t[0], t[1], t[2]] : [t[0], t[1]];
+        return (
+          <div key={f.key} className="vf-probe-field">
+            {fields.length > 1 && <div className="vf-probe-name" style={{ color: f.color }}>{pretty(f.name)}</div>}
+            <Row k={pretty(f.name)} v={ok ? fmtVec(F) : 'undefined'} />
+            <Row k={`|${pretty(f.name)}|`} v={ok ? fmtNum(Math.hypot(...F)) : '—'} />
+            <Row k="∇·F" v={dc ? fmtNum(dc.div) : '—'} />
+            <Row k="∇×F" v={dc ? (f.dim === 3 ? fmtVec(dc.curl) : fmtNum(dc.curl[2])) : '—'} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="vf-probe-row"><span className="k">{k}</span><span className="v">{v}</span></div>;
+}

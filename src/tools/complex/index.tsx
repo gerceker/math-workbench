@@ -12,15 +12,6 @@ import { ErrorBoundary, RecoveryScreen, Watchdog, startBoot } from './recovery';
 MathfieldElement.fontsDirectory = null;
 MathfieldElement.soundsDirectory = null;
 
-// The on-screen math keyboard (touch screens) covers the bottom of the page: the layout leaves
-// room for it, so the expression being typed stays in view.
-{
-  const kb = (window as unknown as { mathVirtualKeyboard?: EventTarget & { visible: boolean; boundingRect: DOMRect } }).mathVirtualKeyboard;
-  kb?.addEventListener('geometrychange', () => {
-    document.documentElement.style.setProperty('--kb-h', `${kb.visible ? kb.boundingRect.height : 0}px`);
-  });
-}
-
 // Math convention: z is up (x = Re, y = Im, z = height).
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 

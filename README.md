@@ -6,7 +6,7 @@ has its own page and keeps its work in the browser (localStorage).
 | Tool | Page | Status |
 | --- | --- | --- |
 | [Complex grapher](src/tools/complex/README.md): functions w = f(z) as surfaces, domain colouring, vector fields with ∇·F and ∇×F, z → w maps, parametric curves, contour integrals | `#/complex` | ready |
-| Vector fields: F(x, y) and F(x, y, z), in 2D and 3D | `#/vector-fields` | planned |
+| [Vector fields](src/tools/vector/README.md): F(x, y) and F(x, y, z) written as `(u, v)`, `F = (u, v, w)` or `F = u i + v j + w k`; arrows and streamlines in 2D, arrows in a 3D box, divergence and curl at the pointer | `#/vector-fields` | ready |
 | Multivariable functions: f(x, y) as surfaces and contour maps | `#/multivariable` | planned |
 
 ## Run
@@ -24,8 +24,11 @@ npm run build    # production build in dist/
 | `src/main.tsx` | The site: hash routes (`#/` the main page, `#/<tool>` a tool), the theme on `<html>` |
 | `src/tools.ts` | The list of tools: name, description, page (loaded only when opened) |
 | `src/pages/Home.tsx` | The main page: a card for each tool |
-| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`) |
+| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`), the math input of a line (`MathInput.tsx`), canvas palettes (`palette.ts`), colour maps (`colormaps.ts`), number formatting (`format.ts`) |
+| `src/shared/plot2d/` | The 2D plane view (grid, axes, drag, hover; `View2D.tsx`) and streamlines of any 2D field |
+| `src/shared/plot3d/` | Text labels pinned to 3D points |
 | `src/tools/complex/` | The complex grapher ([its README](src/tools/complex/README.md)) |
+| `src/tools/vector/` | The vector field tool ([its README](src/tools/vector/README.md)) |
 
 ### Adding a tool
 
@@ -36,6 +39,8 @@ npm run build    # production build in dist/
 3. Use `<Logo link />` and `<ThemeButton />` from `src/shared/chrome.tsx` in its top bar, and `useTheme` for colours
    that depend on the theme.
 4. Keep its saved state under its own localStorage key (the complex grapher uses `complex-grapher`).
+5. Give its CSS classes a prefix of its own (the vector tool uses `vf-`): a tool's styles stay loaded after
+   leaving it, so two tools must not share class names.
 
 The pages use hash URLs (`…/#/complex`), so they work on GitHub Pages as they are: the server only ever serves
 `index.html`.

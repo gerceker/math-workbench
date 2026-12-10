@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useStore, type Row } from './store';
+import { prettyName, type LineResult } from './math/compile';
+import { MathInput } from '../../shared/MathInput';
+import { fmtNum } from '../../shared/format';
+
+// Typing these words turns them into functions instead of a product of letters.
+const SHORTCUTS = {
+  atan2: '\\operatorname{atan2}',
+  sgn: '\\operatorname{sgn}',
+  sign: '\\operatorname{sign}',
+  max: '\\max',
+  min: '\\min',
+  floor: '\\operatorname{floor}',
+  ceil: '\\operatorname{ceil}',
+};
+
+/** The expression list: one field, value or function per line. */
+export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
+  const rows = useStore((s) => s.rows);
+  const { insertAfter, clearAll } = useStore.getState();
+  return (
+    <aside className="vf-sidebar">
+      <div className="vf-side-head">
+        <span className="vf-side-title">Fields</span>
+        <div className="vf-side-tools">
+          <button className="vf-btn" onClick={() => insertAfter([...rows].reverse().find((r) => r.latex.trim())?.id ?? null)} title="Add a line">
+            <span aria-hidden="true">+</span> New
+          </button>
+          <button className="vf-btn vf-icon" onClick={clearAll} title="Clear the list" aria-label="Clear the list">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div className="vf-cards">
+        {rows.map((r, i) => (
+          <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} />
+        ))}
+      </div>
+      <details className="vf-help">
+        <summary>How to write a field</summary>
+        <dl>
+          <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u i + v j</code></dd>
+          <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u i + v j + w k</code></dd>
+          <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
+          <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>\hat i</code> · <code>sin, cos, exp, ln, √, |x|, atan2, max, min</code></dd>
+        </dl>
+      </details>
+    </aside>
+  );
+}
+
+function Card({ row, index, result, color, single }: { row: Row; index: number; result: LineResult; color?: string; single: boolean }) {
+  const rows = useStore((s) => s.rows);
+  const focused = useStore((s) => s.focusId === row.id);
+  const { setLatex, insertAfter, remove, setFocus, toggleHidden } = useStore.getState();
+  const neighbour = (d: number) => rows[index + d];
+  const kind = result.kind;
+
+  return (
+    <div
+      data-row={row.id}
+      className={`vf-card ${focused ? 'focused' : ''} ${row.hidden ? 'is-hidden' : ''} ${kind === 'error' ? 'has-error' : ''}`}
+      onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('button, input, math-field')) setFocus(row.id); }}
+    >
+      <div className="vf-card-rail">
+        <span className="vf-card-index">{String(index + 1).padStart(2, '0')}</span>
+        {kind === 'field' && (
+          <button
+            className={`vf-swatch ${row.hidden ? 'off' : ''} ${single ? 'magnitude' : ''}`}
+            style={row.hidden || single ? undefined : { background: color }}
+            title={row.hidden ? 'Show this field' : 'Hide this field'}
+            aria-pressed={!row.hidden}
+            onClick={() => toggleHidden(row.id)}
+          />
+        )}
+        {kind === 'error' && <span className="vf-err-dot" title={result.error}>!</span>}
+      </div>
+      <div className="vf-card-body">
+        <MathInput
+          id={row.id}
+          value={row.latex}
+          focused={focused}
+          shortcuts={SHORTCUTS}
+          onChange={(l) => setLatex(row.id, l)}
+          onFocus={() => setFocus(row.id)}
+          onBlur={() => useStore.getState().focusId === row.id && setFocus(null)}
+          onEnter={() => {
+            const next = neighbour(1);
+            flushSync(() => (next && !next.latex.trim() ? setFocus(next.id) : insertAfter(row.id)));
+            const id = useStore.getState().focusId;
+            const mf = document.querySelector<HTMLElement>(`.vf-card[data-row="${id}"] math-field`);
+            mf?.focus();
+          }}
+          onBackspaceEmpty={() => rows.length > 1 && remove(row.id)}
+          onMoveUp={() => neighbour(-1) && setFocus(neighbour(-1).id)}
+          onMoveDown={() => neighbour(1) && setFocus(neighbour(1).id)}
+        />
+        {kind === 'field' && (
+          <div className="vf-meta">
+            {result.dim}D field · {prettyName(result.name)}
+            {row.hidden && ' · hidden'}
+          </div>
+        )}
+        {kind === 'value' && (result.slider ? <Slider row={row} value={result.value} /> : <div className="vf-readout">= {fmtNum(result.value)}</div>)}
+        {kind === 'variable' && <div className="vf-meta">depends on x, y, z · used in fields</div>}
+        {kind === 'function' && <div className="vf-meta">function {result.name}({result.params.join(', ')})</div>}
+        {kind === 'error' && (
+          <div className="vf-error">
+            {result.error}
+            {result.missing?.length ? (
+              <span className="vf-define">
+                {result.missing.map((m) => (
+                  <button key={m.name} className="vf-define-btn" onClick={() => insertAfter(row.id, `${m.latex}=1`)} title={`Add the line ${m.label} = 1`}>
+                    Define {m.label}
+                  </button>
+                ))}
+              </span>
+            ) : null}
+          </div>
+        )}
+      </div>
+      {row.latex.trim() && (
+        <button className="vf-card-del" onClick={() => remove(row.id)} title="Delete this line" aria-label="Delete this line">×</button>
+      )}
+    </div>
+  );
+}
+
+/** a = 2: a slider from −10 to 10 (widened to include the value), writing back into the line. */
+function Slider({ row, value }: { row: Row; value: number }) {
+  const [span, setSpan] = useState(() => Math.max(10, Math.ceil(Math.abs(value))));
+  const lhs = row.latex.slice(0, row.latex.indexOf('='));
+  return (
+    <div className="vf-slider">
+      <span className="vf-slider-end">{-span}</span>
+      <input
+        type="range" min={-span} max={span} step={span / 200} value={value}
+        onChange={(e) => {
+          const v = +(+e.target.value).toFixed(2);
+          if (Math.abs(v) > span) setSpan(Math.ceil(Math.abs(v)));
+          useStore.getState().setLatex(row.id, `${lhs}=${v}`);
+        }}
+        aria-label={`Value of ${lhs}`}
+      />
+      <span className="vf-slider-end">{span}</span>
+      <span className="vf-slider-value">{fmtNum(value)}</span>
+    </div>
+  );
+}

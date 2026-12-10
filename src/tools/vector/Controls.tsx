@@ -1,0 +1,66 @@
+import { useStore } from './store';
+import type { FieldItem } from './App';
+
+/** The bar over the plot: how the field is drawn, and the view buttons. */
+export function Controls({ fields }: { fields: FieldItem[] }) {
+  const s = useStore((st) => st.settings);
+  const set = useStore((st) => st.setSettings);
+  const reset = useStore((st) => st.resetView);
+  const is2d = s.view === '2d';
+  const slice = is2d && fields.some((f) => f.dim === 3);
+  const zoom = (k: number) => (is2d ? set({ range: s.range * k }) : set({ range3d: Math.min(50, Math.max(0.5, +(s.range3d * k).toFixed(2))) }));
+
+  return (
+    <>
+      <div className="vf-toolbar">
+        {is2d && (
+          <div className="vf-seg" role="radiogroup" aria-label="Draw the field as">
+            {([['arrows', 'Arrows'], ['streams', 'Streamlines']] as const).map(([k, t]) => (
+              <button key={k} role="radio" aria-checked={s.style2d === k} className={s.style2d === k ? 'on' : ''} onClick={() => set({ style2d: k })}>{t}</button>
+            ))}
+          </div>
+        )}
+        {(!is2d || s.style2d === 'arrows') && (
+          <button
+            className={`vf-chip ${s.scaled ? 'on' : ''}`}
+            aria-pressed={s.scaled}
+            title={s.scaled ? 'Arrow length grows with |F|: make them all the same length' : 'All arrows have the same length: make their length grow with |F|'}
+            onClick={() => set({ scaled: !s.scaled })}
+          >
+            length ∝ |F|
+          </button>
+        )}
+        <label className="vf-chip vf-range" title={is2d ? 'How many arrows (or how close the streamlines are)' : 'Arrows per edge of the box'}>
+          density
+          <input
+            type="range"
+            min={is2d ? 8 : 3} max={is2d ? 40 : 14} step={1}
+            value={is2d ? s.density2d : s.density3d}
+            onChange={(e) => set(is2d ? { density2d: +e.target.value } : { density3d: +e.target.value })}
+          />
+        </label>
+        {slice && (
+          <label className="vf-chip vf-slice" title="A 3D field in the 2D view: its (u, v) on this plane">
+            z =
+            <input
+              type="number" step={0.1} value={s.zSlice}
+              onChange={(e) => { const v = parseFloat(e.target.value); if (isFinite(v)) set({ zSlice: v }); }}
+            />
+          </label>
+        )}
+      </div>
+
+      <div className="vf-view-tools">
+        <button onClick={() => zoom(1 / 1.25)} title="Zoom in" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <button onClick={() => zoom(1.25)} title="Zoom out" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14" /></svg>
+        </button>
+        <button onClick={reset} title="Back to the default view" aria-label="Reset the view">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+        </button>
+      </div>
+    </>
+  );
+}

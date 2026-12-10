@@ -1,0 +1,181 @@
+/* The vector field tool. Every class starts with vf- : the complex grapher's styles stay loaded
+   after a visit to it, so the two must not share class names. */
+
+.vf-shell { height: 100%; display: flex; flex-direction: column; }
+.vf-workspace { flex: 1; display: flex; min-height: 0; }
+
+/* ---------- top bar ---------- */
+.vf-topbar {
+  height: 54px; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+  padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.vf-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vf-brand-sep { width: 1px; height: 22px; background: var(--line); }
+.vf-mark {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none;
+  color: var(--accent-ink); background: var(--accent-soft);
+}
+.vf-wordmark { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+.vf-wordmark span { color: var(--accent-ink); margin-left: 1px; }
+.vf-topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.vf-hint { white-space: pre; font-size: 11.5px; color: var(--faint); font-family: var(--mono); }
+
+.vf-seg { display: flex; gap: 3px; padding: 3px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
+.vf-seg button {
+  border: none; background: none; padding: 5px 13px; border-radius: 6px; font-size: 13px; font-weight: 500;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.vf-seg button:hover { color: var(--text); }
+.vf-seg button.on { background: var(--accent); color: var(--on-accent); }
+.vf-views button { padding: 6px 22px; font-weight: 600; }
+
+/* ---------- expression list ---------- */
+.vf-sidebar {
+  width: 400px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--line); background: var(--panel);
+}
+.vf-side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+.vf-side-title { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.vf-side-tools { display: flex; gap: 6px; }
+.vf-btn {
+  height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+  font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text);
+}
+.vf-btn:hover { border-color: var(--line-strong); }
+.vf-btn.vf-icon { width: 30px; padding: 0; justify-content: center; color: var(--muted); }
+
+.vf-cards { flex: 1; overflow-y: auto; padding: 2px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.vf-card {
+  position: relative; display: flex; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+  box-shadow: var(--shadow);
+}
+.vf-card.focused { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.vf-card.has-error { border-color: var(--danger); }
+.vf-card-rail {
+  width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 11px;
+  border-right: 1px dashed var(--line);
+}
+.vf-card-index { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.vf-swatch {
+  width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--swatch-ring);
+  cursor: pointer; padding: 0;
+}
+.vf-swatch.magnitude { background: linear-gradient(135deg, #0d0887, #9c179e, #ed7953, #f0f921); }
+.vf-swatch.off { background: transparent !important; }
+.vf-err-dot {
+  width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  color: var(--danger); background: var(--danger-soft);
+}
+.vf-card-body { flex: 1; min-width: 0; padding: 10px 34px 10px 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 54px; }
+.vf-card.is-hidden math-field { opacity: 0.5; }
+.vf-meta { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.vf-readout {
+  align-self: flex-start; font-family: var(--mono); font-size: 12.5px; color: var(--accent-ink);
+  background: var(--accent-soft); padding: 2px 8px; border-radius: 5px;
+}
+.vf-error { font-size: 12px; color: var(--danger); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vf-define { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.vf-define-btn {
+  font-size: 12px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--accent-ink); cursor: pointer;
+}
+.vf-card-del {
+  position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border: none; border-radius: 6px; background: none;
+  color: var(--faint); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0;
+}
+.vf-card:hover .vf-card-del, .vf-card.focused .vf-card-del { opacity: 1; }
+.vf-card-del:hover { background: var(--highlight); color: var(--text); }
+
+.vf-slider { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.vf-slider input { flex: 1; accent-color: var(--accent); min-width: 0; }
+.vf-slider-value { color: var(--accent-ink); min-width: 42px; text-align: right; }
+
+.vf-help { border-top: 1px solid var(--line); padding: 10px 16px; font-size: 12.5px; color: var(--muted); }
+.vf-help summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.vf-help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0 2px; }
+.vf-help dt { color: var(--faint); }
+.vf-help dd { margin: 0; line-height: 1.6; }
+.vf-help code { font-family: var(--mono); font-size: 11.5px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+/* ---------- plot ---------- */
+.vf-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--panel); }
+.vf-plot { position: absolute; inset: 0; touch-action: none; }
+.vf-plot > canvas { display: block; width: 100%; height: 100%; }
+.vf-canvas3d { position: absolute !important; inset: 0; }
+
+.vf-toolbar {
+  position: absolute; z-index: 3; top: 14px; left: 14px; right: 70px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.vf-toolbar > * { pointer-events: auto; }
+.vf-toolbar .vf-seg { background: var(--overlay); backdrop-filter: blur(6px); }
+.vf-chip {
+  height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 9px; font-size: 12.5px;
+  border: 1px solid var(--line); background: var(--overlay); backdrop-filter: blur(6px); color: var(--muted);
+  font-family: var(--mono); cursor: pointer;
+}
+.vf-chip:hover { color: var(--text); }
+.vf-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.vf-range input { width: 90px; accent-color: var(--accent); }
+.vf-slice { cursor: default; }
+.vf-slice input {
+  width: 64px; height: 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text);
+  font-family: var(--mono); font-size: 12px; padding: 0 6px;
+}
+
+.vf-view-tools {
+  position: absolute; z-index: 3; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+  background: var(--overlay); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px);
+}
+.vf-view-tools button {
+  width: 32px; height: 32px; border: none; border-radius: 7px; background: none; color: var(--muted);
+  cursor: pointer; display: grid; place-items: center;
+}
+.vf-view-tools button:hover { background: var(--card-hi); color: var(--text); }
+
+.vf-legend, .vf-probe {
+  position: absolute; z-index: 3; bottom: 14px; background: var(--overlay); border: 1px solid var(--line);
+  border-radius: 12px; backdrop-filter: blur(6px);
+}
+.vf-legend { left: 14px; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; }
+.vf-legend:empty { display: none; }
+.vf-legend-bar { width: 160px; display: flex; flex-direction: column; gap: 4px; }
+.vf-legend-bar .bar { height: 10px; border-radius: 3px; }
+.vf-legend-bar .ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.vf-legend-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--mono); font-size: 12px; }
+.vf-legend-list span { display: inline-flex; align-items: center; gap: 6px; }
+.vf-legend-list i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.vf-legend-note { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+
+.vf-probe { right: 14px; min-width: 230px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; }
+.vf-probe.idle { color: var(--faint); font-family: var(--ui); }
+.vf-probe.idle:empty { display: none; }
+.vf-probe-at { color: var(--faint); margin-bottom: 4px; }
+.vf-probe-field + .vf-probe-field { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.vf-probe-name { font-family: var(--ui); font-weight: 600; margin-bottom: 2px; }
+.vf-probe-row { display: flex; justify-content: space-between; gap: 16px; line-height: 1.6; }
+.vf-probe-row .k { color: var(--faint); }
+
+/* ---------- narrower windows and phones ---------- */
+@media (max-width: 1200px) { .vf-hint { display: none; } }
+
+@media (max-width: 760px) {
+  body { overscroll-behavior: none; padding-bottom: 0 !important; }
+  .vf-shell { padding-bottom: var(--kb-h, 0px); }
+  .vf-topbar { height: 50px; grid-template-columns: auto 1fr auto; padding: 0 8px; gap: 8px; }
+  .vf-wordmark, .vf-brand-sep, .vf-mark { display: none; }
+  .vf-views { justify-self: center; }
+  .vf-workspace { flex-direction: column; }
+  .vf-stage { order: 1; flex: 1 1 55%; }
+  .vf-sidebar { order: 2; width: 100%; flex: 1 1 45%; border-right: none; border-top: 1px solid var(--line); }
+  .vf-help { display: none; }
+  .vf-toolbar { top: 8px; left: 8px; right: 56px; gap: 6px; }
+  .vf-chip { height: 30px; padding: 0 9px; font-size: 11.5px; }
+  .vf-range input { width: 64px; }
+  .vf-view-tools { top: 8px; right: 8px; }
+  .vf-legend { left: 8px; bottom: 8px; padding: 6px 10px; }
+  .vf-legend-bar { width: 110px; }
+  .vf-probe { left: 8px; right: 8px; bottom: 8px; min-width: 0; padding: 6px 10px; font-size: 11px; }
+  .vf-probe.idle { display: none; }
+  .vf-plot:has(~ .vf-probe:not(.idle)) .vf-legend, .vf-stage:has(.vf-probe:not(.idle)) .vf-legend { visibility: hidden; }
+}

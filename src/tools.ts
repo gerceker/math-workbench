@@ -23,9 +23,10 @@ export const TOOLS: Tool[] = [
   {
     path: 'vector-fields',
     name: 'Vector fields',
-    blurb: 'Draw fields F(x, y) and F(x, y, z) in 2D and 3D: arrows, streamlines and flow, with divergence and curl.',
-    tags: ['2D', '3D'],
+    blurb: 'Fields F(x, y) and F(x, y, z), written as (u, v), F = (u, v, w) or F = u i + v j + w k: arrows and streamlines in 2D, arrows in a 3D box, with divergence and curl at the pointer.',
+    tags: ['2D', '3D', 'ℝ² → ℝ²', 'ℝ³ → ℝ³'],
     art: 'vector',
+    page: lazy(() => import('./tools/vector')),
   },
   {
     path: 'multivariable',

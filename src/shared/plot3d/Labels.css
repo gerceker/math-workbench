@@ -1,0 +1,4 @@
+/* Text labels pinned to 3D points (see Labels.tsx). */
+.label-layer { position: absolute; top: 0; left: 0; pointer-events: none; }
+.tick { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; user-select: none; }
+.axis-name { font-family: 'Times New Roman', serif; font-style: italic; font-size: 17px; color: var(--accent-ink); white-space: nowrap; user-select: none; }

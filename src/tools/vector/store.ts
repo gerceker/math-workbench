@@ -1,0 +1,106 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+// The vector field tool's state: its expression list and view settings, saved in the browser
+// under its own key.
+
+export type Row = { id: string; latex: string; hidden: boolean };
+
+export type Settings = {
+  view: '2d' | '3d';
+  /** 2D: arrows on a lattice, or streamlines. */
+  style2d: 'arrows' | 'streams';
+  /** Arrow length grows with |F| (otherwise all arrows have the same length). */
+  scaled: boolean;
+  /** 2D: arrows per side of the view; 3D: arrows per edge of the box. */
+  density2d: number;
+  density3d: number;
+  /** 2D view: centre and half-width (of the shorter side). */
+  centerX: number;
+  centerY: number;
+  range: number;
+  grid: boolean;
+  /** 3D: the box is [−range3d, range3d]³. */
+  range3d: number;
+  /** 2D view of a 3D field: the plane z = zSlice. */
+  zSlice: number;
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  view: '2d', style2d: 'arrows', scaled: false, density2d: 22, density3d: 7,
+  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, zSlice: 0,
+};
+
+type State = {
+  rows: Row[];
+  focusId: string | null;
+  settings: Settings;
+  setLatex: (id: string, latex: string) => void;
+  insertAfter: (id: string | null, latex?: string) => string;
+  remove: (id: string) => void;
+  toggleHidden: (id: string) => void;
+  setFocus: (id: string | null) => void;
+  setSettings: (s: Partial<Settings>) => void;
+  resetView: () => void;
+  clearAll: () => void;
+};
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const row = (latex = ''): Row => ({ id: uid(), latex, hidden: false });
+
+// Keep exactly one empty row at the end, a fresh line waiting for input.
+function withTrailing(rows: Row[]): Row[] {
+  const last = rows[rows.length - 1];
+  return !last || last.latex.trim() ? [...rows, row()] : rows;
+}
+
+export const useStore = create<State>()(
+  persist(
+    (set) => ({
+      rows: withTrailing([row('F\\left(x,y\\right)=\\left(\\sin y,\\sin x\\right)')]),
+      focusId: null,
+      settings: DEFAULT_SETTINGS,
+      setLatex: (id, latex) => set((s) => ({ rows: withTrailing(s.rows.map((r) => (r.id === id ? { ...r, latex } : r))) })),
+      insertAfter: (id, latex = '') => {
+        const r = row(latex);
+        set((s) => {
+          const i = id ? s.rows.findIndex((x) => x.id === id) : s.rows.length - 1;
+          const rows = [...s.rows];
+          rows.splice(i + 1, 0, r);
+          return { rows: withTrailing(rows), focusId: r.id };
+        });
+        return r.id;
+      },
+      remove: (id) =>
+        set((s) => {
+          const i = s.rows.findIndex((x) => x.id === id);
+          const rows = withTrailing(s.rows.filter((x) => x.id !== id));
+          const prev = rows[Math.max(0, i - 1)];
+          return { rows, focusId: prev ? prev.id : null };
+        }),
+      toggleHidden: (id) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, hidden: !r.hidden } : r)) })),
+      setFocus: (focusId) => set({ focusId }),
+      setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
+      resetView: () => set((s) => ({
+        settings: { ...s.settings, centerX: 0, centerY: 0, range: DEFAULT_SETTINGS.range, range3d: DEFAULT_SETTINGS.range3d },
+      })),
+      clearAll: () => {
+        const r = row();
+        set({ rows: [r], focusId: r.id });
+      },
+    }),
+    {
+      name: 'math-workbench:vector',
+      partialize: (s) => ({ rows: s.rows, settings: s.settings }),
+      merge: (persisted, current) => {
+        const p = persisted as Partial<State> | undefined;
+        return {
+          ...current,
+          ...p,
+          settings: { ...DEFAULT_SETTINGS, ...p?.settings },
+          rows: withTrailing(p?.rows ?? current.rows),
+        };
+      },
+    },
+  ),
+);
