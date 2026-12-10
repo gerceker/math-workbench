@@ -242,6 +242,9 @@ function normalize(latex: string) {
     .replace(/\\left\\vert|\\left\\lvert|\\lvert/g, '\\left|')
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')
+    // MathLive writes a one-character subscript bare, a_1; Compute Engine would read all that follows
+    // as the subscript (a_{1 = (1, 1)}).
+    .replace(/_\s*([a-zA-Z0-9]|\\[a-zA-Z]+)/g, '_{$1}')
     .replace(/\\differentialD\s*/g, 'd')
     // × (cross product): a mark in the product, see CROSS.
     .replace(/\\times(?![a-zA-Z])\s*/g, `\\cdot\\operatorname{${CROSS}}\\cdot `)
@@ -259,6 +262,7 @@ function normalize(latex: string) {
 }
 
 function parse(latex: string): Json {
+  if (/\\left\|\s*\\right\|/.test(latex)) throw new Error('Something is missing'); // | | with nothing in it yet
   const json = ce.parse(latex, { canonical: false }).json as Json;
   const err = findError(json);
   if (err) throw new Error(err);
@@ -339,7 +343,10 @@ export function compileProgram(latexes: string[]): LineResult[] {
   const lines: Line[] = latexes.map((l, index) => ({ index, latex: normalize(l) }));
   for (const L of lines) {
     if (!L.latex) { L.empty = true; continue; }
-    try { L.def = parseLine(L.latex); } catch (e) { L.error = (e as Error).message; }
+    try { L.def = parseLine(L.latex); } catch (e) {
+      // Empty slots still to fill (from the Functions panel: □ × □) are what is wrong.
+      L.error = /\\placeholder/.test(latexes[L.index]) ? 'Something is missing' : (e as Error).message;
+    }
   }
 
   // Names defined by the lines: values and variables (a = …), functions (g(x, y) = …), and vectors:

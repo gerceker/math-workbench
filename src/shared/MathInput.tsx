@@ -67,6 +67,24 @@ export function insertInto(id: string, latex: string) {
   return true;
 }
 
+/** Where to put the caret after a line is rewritten: where the text before it reads `before` (by
+ *  key). Several offsets can: one just outside a structure (b⃗) and one inside it, at the start of
+ *  its body, both with the same text before them. The text before the right one is a whole prefix of
+ *  the line (a part cut inside a structure is not: \mathbf{a} for \vec{\mathbf{a}}), and of those
+ *  the first is the outermost. Otherwise the last offset that reads the same. */
+function caretFor(mf: MathfieldElement, key: (latex: string) => string, before: string) {
+  const flat = (s: string) => s.replace(/\s+/g, '');
+  const whole = flat(mf.value);
+  let last = -1;
+  for (let k = 0; k <= mf.lastOffset; k++) {
+    const text = mf.getValue(0, k, 'latex');
+    if (key(text) !== before) continue;
+    if (whole.startsWith(flat(text))) return k;
+    last = k;
+  }
+  return last >= 0 ? last : mf.position;
+}
+
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 export function MathInput(props: Props) {
@@ -149,9 +167,7 @@ export function MathInput(props: Props) {
     const key = cb.current.caretKey;
     const before = key && mf.hasFocus() ? key(mf.getValue(0, mf.position, 'latex')) : null;
     mf.setValue(props.value, { silenceNotifications: true });
-    if (key && before !== null)
-      for (let k = mf.lastOffset; k >= 0; k--)
-        if (key(mf.getValue(0, k, 'latex')) === before) { mf.position = k; break; }
+    if (key && before !== null) mf.position = caretFor(mf, key, before);
   }, [props.value]);
 
   // A freshly created mathfield ignores focus() until MathLive has finished setting it up,
