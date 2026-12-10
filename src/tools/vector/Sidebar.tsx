@@ -6,7 +6,10 @@ import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
 
 // Typing these words turns them into functions instead of a product of letters.
-const SHORTCUTS = {
+const SHORTCUTS: Record<string, string | null> = {
+  // MathLive turns "xi" into ξ, but here x i is x times the unit vector i (F = x i + y j).
+  // ξ is still there as \xi.
+  xi: null,
   atan2: '\\operatorname{atan2}',
   sgn: '\\operatorname{sgn}',
   sign: '\\operatorname{sign}',

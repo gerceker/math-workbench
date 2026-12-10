@@ -24,8 +24,8 @@ type Props = {
   onMoveUp: () => void;
   onMoveDown: () => void;
   /** Words that turn into commands as they are typed (e.g. erf → \\operatorname{erf}), on top of
-   *  MathLive's own. Read when the field is created. */
-  shortcuts?: Record<string, string>;
+   *  MathLive's own; null turns one of MathLive's off. Read when the field is created. */
+  shortcuts?: Record<string, string | null>;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and
@@ -115,6 +115,7 @@ export function MathInput(props: Props) {
     // "int"; nothing here uses sets, so drop it.
     const shortcuts: Record<string, unknown> = { ...mf.inlineShortcuts, ...cb.current.shortcuts };
     delete shortcuts.in;
+    for (const [k, v] of Object.entries(cb.current.shortcuts ?? {})) if (v === null) delete shortcuts[k];
     mf.inlineShortcuts = shortcuts as typeof mf.inlineShortcuts;
     mfRef.current = mf;
     const id = cb.current.id;
