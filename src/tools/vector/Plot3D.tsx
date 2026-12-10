@@ -530,7 +530,7 @@ function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [n
     if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > S) return null;
     return (
       <mesh position={p}>
-        <sphereGeometry args={[S * 0.045, 24, 16]} />
+        <sphereGeometry args={[S * 0.028, 24, 16]} />
         <meshStandardMaterial color={vector.color} roughness={0.5} />
       </mesh>
     );
@@ -539,7 +539,7 @@ function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [n
   const len = d.length();
   if (!(len > 1e-6)) return null;
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
-  const head = Math.min(len * 0.4, S * 0.14), r = S * 0.024;
+  const head = Math.min(len * 0.3, S * 0.075), r = S * 0.009;
   return (
     <group position={o} quaternion={q}>
       <mesh position={[0, (len - head) / 2, 0]}>
@@ -547,7 +547,7 @@ function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [n
         <meshStandardMaterial color={vector.color} roughness={0.5} />
       </mesh>
       <mesh position={[0, len - head / 2, 0]}>
-        <coneGeometry args={[r * 3, head, 20]} />
+        <coneGeometry args={[r * 3.2, head, 20]} />
         <meshStandardMaterial color={vector.color} roughness={0.5} />
       </mesh>
     </group>
