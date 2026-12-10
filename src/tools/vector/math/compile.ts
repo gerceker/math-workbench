@@ -151,7 +151,8 @@ function unitSum(j: Json, vecs?: Set<string>): Json[] | null {
     any = true;
     const rest = factors.filter((f, k) => k !== at && head(f) !== 'HorizontalSpacing');
     if (rest.some((f) => hasVecPart(f, vecs))) return null;
-    const coef: Json = rest.length === 0 ? 1 : rest.length === 1 ? rest[0] : ['Multiply', ...rest];
+    // Side by side, the factors stay so (u(x, y) î: a call, not u times a list).
+    const coef: Json = rest.length === 0 ? 1 : rest.length === 1 ? rest[0] : [head(t) === 'InvisibleOperator' ? 'InvisibleOperator' : 'Multiply', ...rest];
     parts[units[at]!].push(sign < 0 ? ['Negate', coef] : coef);
   }
   if (!any) return null;
@@ -160,7 +161,10 @@ function unitSum(j: Json, vecs?: Set<string>): Json[] | null {
 }
 
 /** The components of a field written as (u, v), (u, v, w) or with i, j, k; null if it is not a field. */
-function components(j: Json, vecs?: Set<string>): Json[] | null {
+/** Whether a name in front of a bracket calls a function, g(x, y), rather than multiplying it. */
+const isCall = (n: string | null, funcs?: { has(n: string): boolean }) => !!n && (!!funcs?.has(n) || !!WORD[n] || !!UNARY[n]);
+
+function components(j: Json, vecs?: Set<string>, funcs?: { has(n: string): boolean }): Json[] | null {
   if (head(j) === 'Delimiter' && isArr(j)) {
     const items = delimited(j);
     if (items.length === 2 || items.length === 3) return items;
@@ -172,7 +176,7 @@ function components(j: Json, vecs?: Set<string>): Json[] | null {
     const factors = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
     const lists = factors.map((f) => (head(f) === 'Delimiter' && isArr(f) ? delimited(f) : null));
     const at = lists.findIndex((l) => l !== null && (l.length === 2 || l.length === 3));
-    if (at >= 0 && at === factors.length - 1 && lists.filter((l) => l && l.length > 1).length === 1) {
+    if (at >= 0 && at === factors.length - 1 && lists.filter((l) => l && l.length > 1).length === 1 && !(at > 0 && isCall(nameOf(factors[at - 1]), funcs))) {
       const rest = factors.slice(0, at);
       if (rest.length && !rest.some((f) => hasVecPart(f, vecs))) return lists[at]!.map((c) => ['Multiply', ...rest, c]);
     }
@@ -208,7 +212,7 @@ function productIsVec(factors: Json[], vecs: Set<string>, funcs: Map<string, unk
 /** Whether an expression is a vector (from its form, and the names that are vectors): a list or
  *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
 function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
-  if (components(j, vecs)) return true;
+  if (components(j, vecs, funcs)) return true;
   const n = nameOf(j);
   if (n !== null) return vecs.has(n);
   if (!isArr(j)) return false;
@@ -358,12 +362,14 @@ export function compileProgram(latexes: string[]): LineResult[] {
   const curveParam = new Map<Line, string>();
   const curveNames = new Set<string>();
   const vecNames = () => new Set(vecLines.keys());
-  const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr));
+  // Every function the lines define, before they are sorted: g(1, 2) calls g, it is not g times a list.
+  const funcLines = new Set(lines.flatMap((L) => (L.def?.kind === 'func' ? [L.def.name] : [])));
+  const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr, undefined, funcLines));
   for (const L of lines) {
     const d = L.def;
     if (!d || L.error || d.kind === 'expr') continue;
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
-    if (d.kind === 'func' && components(d.expr)) {
+    if (d.kind === 'func' && components(d.expr, undefined, funcLines)) {
       if (d.params.length === 1 && !AXES.has(d.params[0])) { curveParam.set(L, d.params[0]); curveNames.add(d.name); continue; }
       if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates, F(x, y) or F(x, y, z); a curve one parameter, r(t)'; continue; }
       vecLines.set(d.name, L);
@@ -570,7 +576,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
   /** A vector expression as three component functions (z = 0 for a 2D one): a list or î ĵ k̂ sum,
    *  a vector's name, and sums, differences, multiples and quotients of those. */
   function vec(j: Json, params: string[]): Vec {
-    const comps = components(j, vecNames());
+    const comps = components(j, vecNames(), funcs);
     if (comps) {
       const fs = comps.map((c) => node(c, params));
       return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
