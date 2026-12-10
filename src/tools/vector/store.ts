@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { hatUnits } from './math/units';
 
 // The vector field tool's state: its expression list and view settings, saved in the browser
 // under its own key.
@@ -107,7 +108,8 @@ export const useStore = create<State>()(
           ...current,
           ...p,
           settings: { ...DEFAULT_SETTINGS, ...p?.settings },
-          rows: withTrailing(p?.rows ?? current.rows),
+          // Unit vectors as this version writes them (î with a dotless ı under the hat).
+          rows: withTrailing((p?.rows ?? current.rows).map((r) => ({ ...r, latex: hatUnits(r.latex) }))),
         };
       },
     },

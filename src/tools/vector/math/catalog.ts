@@ -1,8 +1,7 @@
 // The Functions panel of the vector field tool: only what its compiler understands (compile.ts).
 
 import { call, item, op, type CatalogGroup } from '../../../shared/catalog';
-
-const HAT = (c: string) => `\\hat{\\mathbf{${c}}}`;
+import { HAT } from './units';
 
 export const CATALOG: CatalogGroup[] = [
   {

@@ -18,7 +18,8 @@ u, v, w are expressions in x, y (and z). Also accepted: `\vec F`, `F_1`, `\hat i
 in front of a list, `F = a(−y, x)` or `F = \frac{1}{r}(x, y)`. An unnamed field is called F, F₁, F₂, … (skipping
 names in use). In a field written with i, j, k those letters are the unit vectors.
 
-To stand apart from variables, the unit vectors are written bold with a hat, î ĵ k̂ (`\hat{\mathbf{i}}`). A typed
+To stand apart from variables, the unit vectors are written bold with a hat, î ĵ k̂ (`\hat{\mathbf{\imath}}`: a dotless
+ı and ȷ, so the hat sits where the dot would be; the compiler reads them as i and j). A typed
 i, j or k turns into one at once after a number, an operator, a bracket, x, y, z, t (or a, b, c, g, o, q, u,
 w), or at the start of a line;
 after any other letter it waits until the line is left, so `sin`, `min` and `pi` still type as words
