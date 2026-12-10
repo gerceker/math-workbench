@@ -8,7 +8,8 @@ import { FlowLayer } from '../../shared/plot2d/FlowLayer';
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
-import type { FieldItem } from './App';
+import type { CurveItem, FieldItem } from './App';
+import { curveArrow, sampleCurve } from './curves';
 
 type Probe = { x: number; y: number } | null;
 
@@ -45,7 +46,7 @@ function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
   return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
 }
 
-export function Plot2D({ fields }: { fields: FieldItem[] }) {
+export function Plot2D({ fields, curves }: { fields: FieldItem[]; curves: CurveItem[] }) {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const theme = useTheme((s) => s.theme);
@@ -132,7 +133,7 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
+        deps={[fields, curves, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
         drawUnder={(g, v) => {
           if (!fields.length) return;
           const scaleH = magnitudeScale(fields, v, z0);
@@ -192,6 +193,7 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
             }
           });
         }}
+        drawOver={(g, v) => drawCurves(g, v, curves, SCENE[theme].bg)}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
 
@@ -208,8 +210,14 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
             {(streams || flow) && <span className="vf-legend-note">{streams ? 'streamlines' : 'flow'} of {pretty(fields[0].name)}</span>}
           </div>
         )}
+        {curves.length > 0 && (
+          <div className="vf-legend-list">
+            {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{pretty(c.name)}</span>)}
+          </div>
+        )}
         {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}
-        {!fields.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {curves.some((c) => c.dim === 3) && <div className="vf-legend-note">3D curves: seen from above (x, y)</div>}
+        {!fields.length && !curves.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
 
       <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} />
@@ -217,6 +225,43 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
   );
 }
 
+
+/** Curves over the field, each with an arrowhead halfway along showing which way t increases. A 3D
+ *  curve is drawn from above: its (x, y). */
+function drawCurves(g: CanvasRenderingContext2D, v: View2D, curves: CurveItem[], bg: string) {
+  const jump = (v.x1 - v.x0) / 4;
+  for (const c of curves) {
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    for (const run of sampleCurve(c, 800, jump)) {
+      g.beginPath();
+      run.forEach(([x, y], k) => (k ? g.lineTo(v.px(x), v.py(y)) : g.moveTo(v.px(x), v.py(y))));
+      // A thin outline in the background colour keeps the curve readable over arrows.
+      g.strokeStyle = bg;
+      g.lineWidth = 5.5;
+      g.stroke();
+      g.strokeStyle = c.color;
+      g.lineWidth = 2.6;
+      g.stroke();
+    }
+    const a = curveArrow(c);
+    if (!a || Math.hypot(a.dir[0], a.dir[1]) < 1e-6) continue;
+    const ang = Math.atan2(-a.dir[1], a.dir[0]);
+    const x = v.px(a.at[0]), y = v.py(a.at[1]);
+    const L = 13, W = 6.5;
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    g.beginPath();
+    g.moveTo(x + cs * L * 0.6, y + sn * L * 0.6);
+    g.lineTo(x - cs * L * 0.4 - sn * W, y - sn * L * 0.4 + cs * W);
+    g.lineTo(x - cs * L * 0.4 + sn * W, y - sn * L * 0.4 - cs * W);
+    g.closePath();
+    g.lineWidth = 2;
+    g.strokeStyle = bg;
+    g.stroke();
+    g.fillStyle = c.color;
+    g.fill();
+  }
+}
 
 /** A one-colour table, for streamlines drawn in a field's own colour. */
 function solidLut(css: string): Float32Array {

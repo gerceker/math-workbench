@@ -8,8 +8,8 @@ export const CATALOG: CatalogGroup[] = [
   {
     name: 'Fields',
     items: [
-      item('\\left(\\square,\\square\\right)', '\\left(#0,#?\\right)', '2D field (u, v)'),
-      item('\\left(\\square,\\square,\\square\\right)', '\\left(#0,#?,#?\\right)', '3D field (u, v, w)'),
+      item('\\left(\\square,\\square\\right)', '\\left(#0,#?\\right)', '2D field (u, v), or a curve (x(t), y(t))'),
+      item('\\left(\\square,\\square,\\square\\right)', '\\left(#0,#?,#?\\right)', '3D field (u, v, w), or a curve (x(t), y(t), z(t))'),
       item(`\\square${HAT('i')}+\\square${HAT('j')}`, `#0${HAT('i')}+#?${HAT('j')}`, '2D field u î + v ĵ'),
       item(`\\square${HAT('i')}+\\square${HAT('j')}+\\square${HAT('k')}`, `#0${HAT('i')}+#?${HAT('j')}+#?${HAT('k')}`, '3D field u î + v ĵ + w k̂'),
       item(HAT('i'), HAT('i'), 'unit vector î, along x'),
@@ -94,6 +94,7 @@ export const CATALOG: CatalogGroup[] = [
       item('x', 'x', 'x coordinate'),
       item('y', 'y', 'y coordinate'),
       item('z', 'z', 'z coordinate (3D fields)'),
+      item('t', 't', 'curve parameter: a list in t is a curve, (cos t, sin t, t)'),
       item('\\pi', '\\pi', 'pi'),
       item('e', 'e', 'Euler’s number'),
       item('\\tau', '\\tau', 'tau, τ = 2π'),

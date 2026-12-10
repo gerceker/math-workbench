@@ -4,7 +4,7 @@ import type Complex from 'complex.js';
 import { useStore, type Row } from '../store';
 import type { LineResult } from '../math/compile';
 import { fmtComplex, fmtNum } from '../math/format';
-import { fmtT, parseT } from '../math/tvalue';
+import { fmtT, parseT } from '../../../shared/tvalue';
 import { MathInput } from './MathInput';
 import { SettingsPanel } from './SettingsPanel';
 import { FunctionsPanel } from '../../../shared/FunctionsPanel';

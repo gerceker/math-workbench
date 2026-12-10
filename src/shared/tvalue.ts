@@ -1,4 +1,4 @@
-// Values of the curve parameter t: shown and typed as multiples of π where that reads better.
+// Values of a curve's parameter t: shown and typed as multiples of π where that reads better.
 import { fmtNum } from './format';
 
 /** v as a multiple of π ("π/2", "−3π/4", "2π") when it is a simple one, else null. */

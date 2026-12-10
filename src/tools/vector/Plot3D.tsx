@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Line, OrbitControls } from '@react-three/drei';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
@@ -9,7 +9,8 @@ import { SCENE } from '../../shared/palette';
 import { SEQUENTIAL_LUT, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { Labels, type LabelItem } from '../../shared/plot3d/Labels';
 import { fmtNum } from '../../shared/format';
-import type { FieldItem } from './App';
+import type { CurveItem, FieldItem } from './App';
+import { curveArrow, sampleCurve, type P3 } from './curves';
 import { prettyName } from './math/compile';
 
 // The 3D view: arrows on a lattice filling a box (a 2D field: on the plane z = 0), coloured by |F|
@@ -41,7 +42,7 @@ function arrowGeometry() {
   return g;
 }
 
-export function Plot3D({ fields }: { fields: FieldItem[] }) {
+export function Plot3D({ fields, curves }: { fields: FieldItem[]; curves: CurveItem[] }) {
   const settings = useStore((s) => s.settings);
   const theme = useTheme((s) => s.theme);
   const C = SCENE[theme];
@@ -133,6 +134,7 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
               scaled={settings.scaled} color={single ? null : f.color} lut={SEQUENTIAL_LUT[theme]}
             />
           ))}
+        {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
         <Labels items={labels} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
         <WindowControls />
@@ -151,8 +153,13 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
             {flow && <span className="vf-legend-note">flow of {prettyName(fields[0].name)}</span>}
           </div>
         )}
+        {curves.length > 0 && (
+          <div className="vf-legend-list">
+            {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{prettyName(c.name)}</span>)}
+          </div>
+        )}
         {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
-        {!fields.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
       <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>
@@ -436,6 +443,67 @@ function Flow3D({ field, center, k, z0, density, H, color, lut }: {
     <group>
       <lineSegments geometry={state.segs} material={lineMat} frustumCulled={false} />
       <points geometry={state.heads} material={pointMat} frustumCulled={false} />
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------- curves
+
+/** The part of the segment p → q inside the box [−S, S]³ (Liang–Barsky), or null. */
+function clipSegment(p: P3, q: P3): [P3, P3] | null {
+  let t0 = 0, t1 = 1;
+  for (let a = 0; a < 3; a++) {
+    const d = q[a] - p[a];
+    for (const [num, den] of [[p[a] + S, -d], [S - p[a], d]] as const) {
+      if (den === 0) { if (num < 0) return null; continue; }
+      const r = num / den;
+      if (den < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+  }
+  const at = (t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  return [at(t0), at(t1)];
+}
+
+/** A curve in the box (scene units: (r − centre) / k), cut where it leaves the box, with a cone
+ *  halfway along pointing the way t increases. A 2D curve lies on the plane z = 0. */
+function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, number, number]; k: number }) {
+  const [cx, cy, cz] = center;
+  const toScene = (p: P3): P3 => [(p[0] - cx) / k, (p[1] - cy) / k, (p[2] - cz) / k];
+  const pieces = useMemo(() => {
+    const out: P3[][] = [];
+    for (const run of sampleCurve(curve, 1200, S * k * 0.5)) {
+      let piece: P3[] = [];
+      for (let i = 1; i < run.length; i++) {
+        const seg = clipSegment(toScene(run[i - 1]), toScene(run[i]));
+        if (!seg) { if (piece.length > 1) out.push(piece); piece = []; continue; }
+        const last = piece[piece.length - 1];
+        if (!last || Math.hypot(last[0] - seg[0][0], last[1] - seg[0][1], last[2] - seg[0][2]) > 1e-9) {
+          if (piece.length > 1) out.push(piece);
+          piece = [seg[0]];
+        }
+        piece.push(seg[1]);
+      }
+      if (piece.length > 1) out.push(piece);
+    }
+    return out;
+  }, [curve, cx, cy, cz, k]); // eslint-disable-line
+  const arrow = useMemo(() => {
+    const a = curveArrow(curve);
+    if (!a) return null;
+    const at = toScene(a.at);
+    if (at.some((v) => Math.abs(v) > S)) return null;
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...a.dir));
+    return { at, q };
+  }, [curve, cx, cy, cz, k]); // eslint-disable-line
+  return (
+    <group>
+      {pieces.map((pts, i) => <Line key={i} points={pts} color={curve.color} lineWidth={2.8} />)}
+      {arrow && (
+        <mesh position={arrow.at} quaternion={arrow.q}>
+          <coneGeometry args={[S * 0.035, S * 0.1, 18]} />
+          <meshStandardMaterial color={curve.color} roughness={0.5} />
+        </mesh>
+      )}
     </group>
   );
 }

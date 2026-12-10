@@ -10,20 +10,26 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //   a value      a = 2             (a slider when it is a plain number)
 //   a variable   r = \sqrt{x^2 + y^2}     (depends on x, y, z; usable in fields)
 //   a function   g(x, y) = x y            (called as g(1, 2) or g(x, y))
+//   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
+//                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
-// functions. In a field written with i, j, k those three are the unit vectors.
+// functions; a curve's only t (unless a line defines t = …, which makes t a number). In a field or
+// curve written with i, j, k those three are the unit vectors.
 
 type Json = unknown;
 const ce = new ComputeEngine();
 
 /** Writes F(x, y, z) into out; false where F is not defined there. */
 export type FieldFn = (x: number, y: number, z: number, out: [number, number, number]) => boolean;
+/** Writes the point r(t) into out (z = 0 for a 2D curve); false where it is not defined. */
+export type CurveFn = (t: number, out: [number, number, number]) => boolean;
 
 export type Missing = { name: string; latex: string; label: string };
 export type LineResult =
   | { kind: 'empty' }
   | { kind: 'error'; error: string; missing?: Missing[] }
   | { kind: 'field'; name: string; dim: 2 | 3; fn: FieldFn; components: number }
+  | { kind: 'curve'; name: string; dim: 2 | 3; fn: CurveFn; param: string }
   | { kind: 'value'; name: string; value: number; slider: boolean }
   | { kind: 'variable'; name: string }
   | { kind: 'function'; name: string; params: string[] };
@@ -84,6 +90,21 @@ function unitOf(j: Json): 0 | 1 | 2 | null {
   return base in UNIT ? UNIT[base] : null;
 }
 
+/** \cos t î is read as cos(t î): the function takes the unit vector into its argument. Give it
+ *  back: [Cos, t î] -> cos(t) î (also \sin 2t ĵ, \cos \sin t k̂). Other terms are unchanged. */
+function liftUnit(t: Json): Json {
+  if (!isArr(t) || t.length !== 2 || typeof t[0] !== 'string' || !(t[0] in UNARY)) return t;
+  const arg = liftUnit(t[1]);
+  if ((head(arg) === 'InvisibleOperator' || head(arg) === 'Multiply') && isArr(arg) && arg.length > 2) {
+    const last = arg[arg.length - 1];
+    if (unitOf(last) !== null) {
+      const rest = arg.slice(1, -1);
+      return ['InvisibleOperator', [t[0], rest.length === 1 ? rest[0] : [arg[0], ...rest]], last];
+    }
+  }
+  return arg === t[1] ? t : [t[0], arg];
+}
+
 /** u i + v j (+ w k) -> [u, v, w] (missing parts are 0), or null if it is not written that way. */
 function unitSum(j: Json): Json[] | null {
   const terms: { sign: number; t: Json }[] = [];
@@ -96,7 +117,13 @@ function unitSum(j: Json): Json[] | null {
   collect(j, 1);
   const parts: Json[][] = [[], [], []];
   let any = false;
-  for (const { sign, t } of terms) {
+  for (const { sign, t: term } of terms) {
+    let t = liftUnit(term);
+    // 2 \sin t î: the function is one factor of a product; lift there too and flatten.
+    if ((head(t) === 'InvisibleOperator' || head(t) === 'Multiply') && isArr(t)) {
+      const fs = t.slice(1).map(liftUnit).flatMap((f) => (head(f) === 'InvisibleOperator' && isArr(f) ? f.slice(1) : [f]));
+      t = [t[0], ...fs];
+    }
     // The unit vector is one factor of the term: y i, 2 x j, \frac{x}{r} i, (x + y) k, -i.
     const factors = (head(t) === 'InvisibleOperator' || head(t) === 'Multiply') && isArr(t) ? t.slice(1) : [t];
     const units = factors.map(unitOf);
@@ -130,6 +157,14 @@ function components(j: Json): Json[] | null {
     }
   }
   return unitSum(j);
+}
+
+/** Whether the name s appears in j (t in a curve, …). */
+function mentions(j: Json, s: string): boolean {
+  const n = nameOf(j);
+  if (n !== null) return n === s; // a whole name: a_t is not t
+  if (!isArr(j)) return false;
+  return j.some((c, k) => (k > 0 || typeof c !== 'string') && mentions(c, s));
 }
 
 // ---------------------------------------------------------------- lines
@@ -239,13 +274,25 @@ export function compileProgram(latexes: string[]): LineResult[] {
   const vars = new Map<string, Line>();
   const funcs = new Map<string, Line>();
   const fieldNames = new Set<string>();
+  // Curves: a list in t (the parameter `param`); a line t = … makes t a number instead.
+  const curveParam = new Map<Line, string>();
+  const curveNames = new Set<string>();
+  const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr));
   for (const L of lines) {
     const d = L.def;
-    if (!d || L.error || d.kind === 'expr') continue;
+    if (!d || L.error) continue;
+    if (d.kind === 'expr') {
+      if (!tDefined && components(d.expr) && mentions(d.expr, 't')) curveParam.set(L, 't');
+      continue;
+    }
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
-    if (d.kind === 'assign' && components(d.expr)) { fieldNames.add(d.name); continue; }
+    if (d.kind === 'assign' && components(d.expr)) {
+      if (!tDefined && mentions(d.expr, 't')) { curveParam.set(L, 't'); curveNames.add(d.name); } else fieldNames.add(d.name);
+      continue;
+    }
     if (d.kind === 'func' && components(d.expr)) {
-      if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates: F(x, y) or F(x, y, z)'; continue; }
+      if (d.params.length === 1 && !AXES.has(d.params[0])) { curveParam.set(L, d.params[0]); curveNames.add(d.name); continue; }
+      if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates, F(x, y) or F(x, y, z); a curve one parameter, r(t)'; continue; }
       fieldNames.add(d.name);
       continue;
     }
@@ -307,6 +354,8 @@ export function compileProgram(latexes: string[]): LineResult[] {
       // γ is the Euler–Mascheroni constant, unless the list defines its own γ = …
       if (n === 'gamma') return () => EULER_GAMMA;
       if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
+      if (curveNames.has(n)) throw new Error(`${n} is a curve: use its components here`);
+      if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (assumed.has(n)) return () => 1;
       throw new UndefinedName(n);
@@ -377,7 +426,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
         // A built-in word, or a function the parser named (\exp( … ) comes as Exp then a bracket).
         const w = WORD[n] ?? (argFs.length === 1 ? UNARY[n] : undefined);
         if (w) { fs.push((e) => w(...argFs.map((f) => f(e)))); continue; }
-        if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
+        if (fieldNames.has(n) || curveNames.has(n)) throw new Error(`${n} is a ${fieldNames.has(n) ? 'field' : 'curve'}: use its components here`);
         // Not a function: a product, a·(…).
         const a = node(it, params);
         const inner = node(next, params);
@@ -403,30 +452,58 @@ export function compileProgram(latexes: string[]): LineResult[] {
     return { fn, dim };
   }
 
+  /** A curve from its components in the parameter: it may not depend on x, y or z. */
+  function curve(comps: Json[], param: string): { fn: CurveFn; dim: 2 | 3 } {
+    const fs = comps.map((c) => node(c, [param]));
+    const dim = fs.length as 2 | 3;
+    for (const f of fs) {
+      const a = f({ x: 0, y: 0, z: 0, args: [0.613] }), b = f({ x: 0.731, y: -1.37, z: 0.517, args: [0.613] });
+      if (!Object.is(a, b)) throw new Error(`A curve depends only on ${param}: use either x, y, z (a field) or ${param} (a curve)`);
+    }
+    const env: Env = { x: 0, y: 0, z: 0, args: [0] };
+    const [fx, fy, fz] = fs;
+    const fn: CurveFn = (t, out) => {
+      env.args[0] = t;
+      out[0] = fx(env); out[1] = fy(env); out[2] = dim === 3 ? fz(env) : 0;
+      return Number.isFinite(out[0]) && Number.isFinite(out[1]) && Number.isFinite(out[2]);
+    };
+    return { fn, dim };
+  }
+
   /** Whether a compiled expression changes with x, y or z (tried at two points). */
   const varies = (f: Fn) => {
     const a = f({ x: 0, y: 0, z: 0, args: [] }), b = f({ x: 0.731, y: -1.37, z: 0.517, args: [] });
     return !Object.is(a, b);
   };
 
-  // Unnamed fields, (u, v), are called F, F_1, F_2, … in order, skipping names other lines use.
-  const taken = new Set([...fieldNames, ...vars.keys(), ...funcs.keys()]);
-  let autoIndex = 0;
-  const nextName = () => {
+  // Unnamed fields, (u, v), are called F, F_1, F_2, … in order, and unnamed curves C, C_1, C_2, …,
+  // skipping names other lines use.
+  const taken = new Set([...fieldNames, ...curveNames, ...vars.keys(), ...funcs.keys()]);
+  const autoIndex: Record<string, number> = { F: 0, C: 0 };
+  const autoName = new Map<Line, string>(); // a line keeps its name when it is built again
+  const nextName = (base: 'F' | 'C', L: Line) => {
+    const had = autoName.get(L);
+    if (had) return had;
     for (;;) {
-      const n = autoIndex === 0 ? 'F' : `F_${autoIndex}`;
-      autoIndex++;
-      if (!taken.has(n)) { taken.add(n); return n; }
+      const k = autoIndex[base]++;
+      const n = k === 0 ? base : `${base}_${k}`;
+      if (!taken.has(n)) { taken.add(n); autoName.set(L, n); return n; }
     }
   };
   const build = (L: Line): LineResult => {
     const d = L.def!;
+    const param = curveParam.get(L);
+    if (param) {
+      const { fn, dim } = curve(components(d.expr)!, param);
+      return { kind: 'curve', name: d.kind === 'expr' ? nextName('C', L) : d.name, dim, fn, param };
+    }
     if (d.kind === 'expr') {
       const comps = components(d.expr);
       if (comps) {
         const { fn, dim } = field(comps);
-        return { kind: 'field', name: nextName(), dim, fn, components: comps.length };
+        return { kind: 'field', name: nextName('F', L), dim, fn, components: comps.length };
       }
+      if (mentions(d.expr, 't') && !tDefined) throw new Error('Write a curve as a list in t: (x(t), y(t), z(t)) or x(t) î + y(t) ĵ + z(t) k̂');
       throw new Error('Write a field: (u, v), F = (u, v) or F = u î + v ĵ');
     }
     if (d.kind === 'func') {

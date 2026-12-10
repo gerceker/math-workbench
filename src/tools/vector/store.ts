@@ -4,7 +4,8 @@ import { persist } from 'zustand/middleware';
 // The vector field tool's state: its expression list and view settings, saved in the browser
 // under its own key.
 
-export type Row = { id: string; latex: string; hidden: boolean };
+/** tMin / tMax: a curve's own parameter interval; null or absent = the default (settings.tMin / tMax). */
+export type Row = { id: string; latex: string; hidden: boolean; tMin?: number | null; tMax?: number | null };
 
 export type Settings = {
   view: '2d' | '3d';
@@ -27,11 +28,14 @@ export type Settings = {
   center3d: [number, number, number];
   /** 2D view of a 3D field: the plane z = zSlice. */
   zSlice: number;
+  /** The parameter interval of a curve that has none of its own. */
+  tMin: number;
+  tMax: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
-  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0,
+  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, tMin: 0, tMax: 2 * Math.PI,
 };
 
 type State = {
@@ -42,6 +46,7 @@ type State = {
   insertAfter: (id: string | null, latex?: string) => string;
   remove: (id: string) => void;
   toggleHidden: (id: string) => void;
+  setTRange: (id: string, tMin: number | null, tMax: number | null) => void;
   setFocus: (id: string | null) => void;
   setSettings: (s: Partial<Settings>) => void;
   resetView: () => void;
@@ -82,6 +87,7 @@ export const useStore = create<State>()(
           return { rows, focusId: prev ? prev.id : null };
         }),
       toggleHidden: (id) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, hidden: !r.hidden } : r)) })),
+      setTRange: (id, tMin, tMax) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, tMin, tMax } : r)) })),
       setFocus: (focusId) => set({ focusId }),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       resetView: () => set((s) => ({

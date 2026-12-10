@@ -19,7 +19,7 @@ import { RealPlot2D, type GraphItem } from '../graph/RealPlot2D';
 import { DomainPlot2D } from '../graph/DomainPlot2D';
 import { ZWPlot2D, zwPaneAt, type ZWProbe } from '../graph/ZWPlot2D';
 import { CURVE_S, ParametricScene, type CurveItem } from '../graph/Parametric3D';
-import { fmtT, parseT } from '../math/tvalue';
+import { fmtT, parseT } from '../../../shared/tvalue';
 import { fmtComplex, fmtNum } from '../math/format';
 
 // line: its position in the expression list (1-based), to say which one Domain mode shows.

@@ -70,6 +70,18 @@
 .vf-card-body { flex: 1; min-width: 0; padding: 10px 34px 10px 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 54px; }
 .vf-card.is-hidden math-field { opacity: 0.5; }
 .vf-meta { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.vf-swatch.curve { border-radius: 50%; }
+/* a curve's interval: a ≤ t ≤ b */
+.vf-t-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.vf-bound {
+  width: 58px; font-family: var(--mono); font-size: 11.5px; color: var(--text); text-align: center;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 2px;
+}
+.vf-bound::placeholder { color: var(--faint); }
+.vf-bound:focus { outline: none; border-color: var(--accent); }
+.vf-t-le { color: var(--muted); font-size: 13px; }
+.vf-t-param { font-family: 'Times New Roman', serif; font-style: italic; font-size: 16px; color: var(--text); }
+.vf-legend-list i.curve { border-radius: 50%; }
 .vf-readout {
   align-self: flex-start; font-family: var(--mono); font-size: 12.5px; color: var(--accent-ink);
   background: var(--accent-soft); padding: 2px 8px; border-radius: 5px;

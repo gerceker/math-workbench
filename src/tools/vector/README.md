@@ -29,6 +29,23 @@ Other lines define names the fields can use:
 - `r = \sqrt{x^2+y^2}`: a variable that depends on x, y, z
 - `g(x, y) = x y`: a function, called as `g(x, y)` or `g(1, 2)`
 
+### Curves
+
+A list (or î ĵ k̂ sum) in t is a parametric curve, as in the complex grapher:
+
+| | 2D | 3D |
+| --- | --- | --- |
+| a list | `(cos t, sin t)` | `(cos t, sin t, t)` |
+| named | `r = (…)` · `r(t) = (…)` | `r(t) = (x(t), y(t), z(t))` |
+| with unit vectors | `x(t) î + y(t) ĵ` | `r(t) = x(t) î + y(t) ĵ + z(t) k̂` |
+
+Unnamed curves are C, C₁, C₂, … in order; `r(s) = …` uses s as its parameter. A curve may use numbers,
+sliders and functions of the list, but not x, y, z. Each curve's card has its own interval `a ≤ t ≤ b`
+(numbers or multiples of π; empty means 0 … 2π). It is drawn over the field with an arrowhead halfway along,
+pointing the way t increases (the orientation line integrals will use); in 2D a 3D curve is seen from above,
+and in 3D it is cut where it leaves the box. A line `t = …` makes t a number instead. Sampling for drawing
+(and later integration) is in `curves.ts`.
+
 An undefined name gets a **Define** button, which adds `name = 1`.
 
 **ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, trigonometric and
@@ -64,7 +81,8 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `math/compile.ts` | The expression list → fields (x, y, z) ↦ (u, v, w), values, variables, functions; divergence and curl |
 | `store.ts` | Lines and settings, saved under `math-workbench:vector` |
 | `App.tsx` | Compiles the lines, the top bar (2D / 3D) and the page |
-| `Sidebar.tsx` | The expression list: lines, sliders, Define buttons, the Functions panel, the how-to |
+| `Sidebar.tsx` | The expression list: lines, sliders, curve intervals, Define buttons, the Functions panel, the how-to |
+| `curves.ts` | Points along a curve, and where its direction arrow goes |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |

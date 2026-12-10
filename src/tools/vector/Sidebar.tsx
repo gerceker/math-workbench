@@ -5,6 +5,7 @@ import { useStore, type Row } from './store';
 import { prettyName, type LineResult } from './math/compile';
 import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
+import { fmtT, parseT } from '../../shared/tvalue';
 import { FunctionsPanel } from '../../shared/FunctionsPanel';
 import { CATALOG } from './math/catalog';
 
@@ -67,6 +68,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
         <dl>
           <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u î + v ĵ</code></dd>
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
+          <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
           <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, Γ, erf, erfc, x!, γ, atan2, max, min</code> (all under <strong>ƒ Functions</strong>)</dd>
         </dl>
@@ -95,6 +97,15 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
             className={`vf-swatch ${row.hidden ? 'off' : ''} ${single ? 'magnitude' : ''}`}
             style={row.hidden || single ? undefined : { background: color }}
             title={row.hidden ? 'Show this field' : 'Hide this field'}
+            aria-pressed={!row.hidden}
+            onClick={() => toggleHidden(row.id)}
+          />
+        )}
+        {kind === 'curve' && (
+          <button
+            className={`vf-swatch curve ${row.hidden ? 'off' : ''}`}
+            style={row.hidden ? undefined : { background: color }}
+            title={row.hidden ? 'Show this curve' : 'Hide this curve'}
             aria-pressed={!row.hidden}
             onClick={() => toggleHidden(row.id)}
           />
@@ -133,6 +144,15 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
             {row.hidden && ' · hidden'}
           </div>
         )}
+        {kind === 'curve' && (
+          <>
+            <div className="vf-meta">
+              {result.dim}D curve · {prettyName(result.name)}({result.param})
+              {row.hidden && ' · hidden'}
+            </div>
+            <TRange row={row} param={result.param} />
+          </>
+        )}
         {kind === 'value' && (result.slider ? <Slider row={row} value={result.value} /> : <div className="vf-readout">= {fmtNum(result.value)}</div>)}
         {kind === 'variable' && <div className="vf-meta">depends on x, y, z · used in fields</div>}
         {kind === 'function' && <div className="vf-meta">function {result.name}({result.params.join(', ')})</div>}
@@ -154,6 +174,47 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
       {row.latex.trim() && (
         <button className="vf-card-del" onClick={() => remove(row.id)} title="Delete this line" aria-label="Delete this line">×</button>
       )}
+    </div>
+  );
+}
+
+/** A curve's own interval, "a ≤ t ≤ b". An empty box means the default (its placeholder); clearing a
+ *  box goes back to it. Numbers or multiples of π: 2pi, -pi/2, τ. */
+function TRange({ row, param }: { row: Row; param: string }) {
+  const defMin = useStore((s) => s.settings.tMin);
+  const defMax = useStore((s) => s.settings.tMax);
+  const setTRange = useStore((s) => s.setTRange);
+  const commit = (which: 'tMin' | 'tMax') => (e: React.FocusEvent<HTMLInputElement>) => {
+    const text = e.target.value.trim();
+    const v = text ? parseT(text) : null;
+    const tMin = which === 'tMin' ? v : row.tMin ?? null;
+    const tMax = which === 'tMax' ? v : row.tMax ?? null;
+    if ((text && v === null) || (tMin ?? defMin) >= (tMax ?? defMax)) {
+      const old = row[which];
+      e.target.value = old == null ? '' : fmtT(old); // unreadable, or an empty interval: undo
+      return;
+    }
+    if (tMin !== (row.tMin ?? null) || tMax !== (row.tMax ?? null)) setTRange(row.id, tMin, tMax);
+  };
+  const box = (which: 'tMin' | 'tMax') => (
+    <input
+      key={`${which}${row[which] ?? ''}`}
+      className="vf-bound"
+      defaultValue={row[which] == null ? '' : fmtT(row[which]!)}
+      placeholder={fmtT(which === 'tMin' ? defMin : defMax)}
+      onBlur={commit(which)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      aria-label={`${param} ${which === 'tMin' ? 'from' : 'to'}`}
+      title="Numbers or multiples of π (2pi, -pi/2). Leave empty for 0 … 2π."
+    />
+  );
+  return (
+    <div className="vf-t-row">
+      {box('tMin')}
+      <span className="vf-t-le">≤</span>
+      <span className="vf-t-param">{param}</span>
+      <span className="vf-t-le">≤</span>
+      {box('tMax')}
     </div>
   );
 }

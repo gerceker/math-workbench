@@ -9,7 +9,7 @@ import type { ParamOrder, Settings } from '../store';
 import type { ScenePalette } from '../theme';
 import { Labels, type LabelItem } from './Labels';
 import { fmtNum } from '../math/format';
-import { piFraction } from '../math/tvalue';
+import { piFraction } from '../../../shared/tvalue';
 
 // tMin/tMax: the interval this curve is drawn over (its own, or the default).
 export type CurveItem = { key: string; label: string; color: string; fn: (t: number) => Complex; tMin: number; tMax: number; line?: number; name?: string };

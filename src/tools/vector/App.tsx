@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from './store';
-import { compileProgram, type FieldFn, type LineResult } from './math/compile';
+import { compileProgram, type CurveFn, type FieldFn, type LineResult } from './math/compile';
 import { useTheme } from '../../shared/theme';
 import { CURVE_COLORS } from '../../shared/palette';
 import { Logo, ThemeButton } from '../../shared/chrome';
@@ -11,10 +11,14 @@ import { Controls } from './Controls';
 
 /** A field to draw: its line, name, 2 or 3 components, and its colour (used when several are shown). */
 export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
+/** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
+export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
 export default function App() {
   const rows = useStore((s) => s.rows);
   const view = useStore((s) => s.settings.view);
+  const defTMin = useStore((s) => s.settings.tMin);
+  const defTMax = useStore((s) => s.settings.tMax);
   const theme = useTheme((s) => s.theme);
 
   // Compile only when the text of the lines changes (not on focus or hide).
@@ -24,11 +28,15 @@ export default function App() {
   const palette = CURVE_COLORS[theme];
   const colorOf: Record<string, string> = {};
   const fields: FieldItem[] = [];
+  const curves: CurveItem[] = [];
   let n = 0;
   results.forEach((r, i) => {
-    if (r.kind !== 'field') return;
-    const color = (colorOf[rows[i].id] = palette[n++ % palette.length]);
-    if (!rows[i].hidden) fields.push({ key: rows[i].id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
+    if (r.kind !== 'field' && r.kind !== 'curve') return;
+    const row = rows[i];
+    const color = (colorOf[row.id] = palette[n++ % palette.length]);
+    if (row.hidden) return;
+    if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
+    else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
   });
 
   return (
@@ -37,7 +45,7 @@ export default function App() {
       <div className="vf-workspace">
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
         <main className="vf-stage">
-          {view === '2d' ? <Plot2D fields={fields} /> : <Plot3D fields={fields} />}
+          {view === '2d' ? <Plot2D fields={fields} curves={curves} /> : <Plot3D fields={fields} curves={curves} />}
           <Controls fields={fields} />
         </main>
       </div>
