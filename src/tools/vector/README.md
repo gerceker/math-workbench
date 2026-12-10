@@ -39,8 +39,14 @@ Vectors can be named and used in other lines: `a = (2, 1)`, `b = î − 2ĵ`, th
 `G = 2F`, `H = F / |F|`, `F = x a + y b`. They add, subtract, and multiply or divide by numbers; `|a|` is a
 length (a number). A named vector that does not depend on x, y, z and has a **lowercase** name is a constant
 vector: its card shows its value and length, and it is drawn as one arrow from the origin. With a capital
-name (`F = a`) it is a field: the same arrow everywhere. Two vectors can't be multiplied yet (no dot or cross
-product).
+name (`F = a`) it is a field: the same arrow everywhere.
+
+Two vectors multiply with **·** (dot product, a number; type `*`) or **×** (cross product, a 3D vector; type
+`cross`, since `ti` is t î): `a · b`, `a × b`, `F = a × (x, y, z)`, `|a × b|`, `r(t) = a × (cos t, sin t, 0)`.
+A 2D vector has z = 0 in a cross product. × binds first, then the factors go left to right, so `a · b × c` is
+a · (b × c). A line that is only a number, like `a · b`, shows its value; side by side (`a b`) two vectors
+are an error, to say which product. Before parsing, `\times` becomes `\cdot \operatorname{CrossMark} \cdot`
+(Compute Engine reads × and · alike), so it stays in the same product with the same precedence.
 
 The bar over the plot chooses how constant vectors are drawn: **Vectors** (arrows from the origin) or
 **Points** (the point at each tip; a ball in 3D). In the 2D view a constant vector whose line is written

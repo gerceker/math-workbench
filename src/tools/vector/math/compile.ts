@@ -112,8 +112,20 @@ function liftUnit(t: Json): Json {
   return arg === t[1] ? t : [t[0], arg];
 }
 
+/** × between two factors is read as · CrossMark · (normalize), so it stays one product with · and
+ *  binds as tightly; the compiler then takes the factors on either side of the mark as a cross product. */
+const CROSS = 'CrossMark';
+
+/** Whether a coefficient holds a vector (a name in vecs) or a ×: then it is not a plain number times
+ *  î or a list, and the term is read as a product of vectors instead (a · î, a × (1, 0, 0)). */
+function hasVecPart(j: Json, vecs?: Set<string>): boolean {
+  const n = nameOf(j);
+  if (n !== null) return n === CROSS || !!vecs?.has(n);
+  return isArr(j) && j.slice(1).some((c) => hasVecPart(c, vecs));
+}
+
 /** u i + v j (+ w k) -> [u, v, w] (missing parts are 0), or null if it is not written that way. */
-function unitSum(j: Json): Json[] | null {
+function unitSum(j: Json, vecs?: Set<string>): Json[] | null {
   const terms: { sign: number; t: Json }[] = [];
   const collect = (t: Json, sign: number) => {
     if (head(t) === 'Add' && isArr(t)) t.slice(1).forEach((u) => collect(u, sign));
@@ -138,6 +150,7 @@ function unitSum(j: Json): Json[] | null {
     if (at < 0 || units.filter((u) => u !== null).length > 1) return null;
     any = true;
     const rest = factors.filter((f, k) => k !== at && head(f) !== 'HorizontalSpacing');
+    if (rest.some((f) => hasVecPart(f, vecs))) return null;
     const coef: Json = rest.length === 0 ? 1 : rest.length === 1 ? rest[0] : ['Multiply', ...rest];
     parts[units[at]!].push(sign < 0 ? ['Negate', coef] : coef);
   }
@@ -147,23 +160,24 @@ function unitSum(j: Json): Json[] | null {
 }
 
 /** The components of a field written as (u, v), (u, v, w) or with i, j, k; null if it is not a field. */
-function components(j: Json): Json[] | null {
+function components(j: Json, vecs?: Set<string>): Json[] | null {
   if (head(j) === 'Delimiter' && isArr(j)) {
     const items = delimited(j);
     if (items.length === 2 || items.length === 3) return items;
     return null;
   }
   // A factor times a list: a(-y, x), \frac{1}{r}(x, y), 2 (1, 0): the factor multiplies each component.
-  if ((head(j) === 'InvisibleOperator' || head(j) === 'Multiply') && isArr(j)) {
+  // (With · it is a product like any other: a · (1, 0) may be a dot product.)
+  if (head(j) === 'InvisibleOperator' && isArr(j)) {
     const factors = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
     const lists = factors.map((f) => (head(f) === 'Delimiter' && isArr(f) ? delimited(f) : null));
     const at = lists.findIndex((l) => l !== null && (l.length === 2 || l.length === 3));
     if (at >= 0 && at === factors.length - 1 && lists.filter((l) => l && l.length > 1).length === 1) {
       const rest = factors.slice(0, at);
-      if (rest.length) return lists[at]!.map((c) => ['Multiply', ...rest, c]);
+      if (rest.length && !rest.some((f) => hasVecPart(f, vecs))) return lists[at]!.map((c) => ['Multiply', ...rest, c]);
     }
   }
-  return unitSum(j);
+  return unitSum(j, vecs);
 }
 
 /** Whether the name s appears in j (t in a curve, …). */
@@ -174,10 +188,27 @@ function mentions(j: Json, s: string): boolean {
   return j.some((c, k) => (k > 0 || typeof c !== 'string') && mentions(c, s));
 }
 
+/** Whether a product with · and × is a vector: × first joins its neighbours (a vector unless both are
+ *  numbers: a × b, or 2 × a), then the factors multiply left to right, two vectors making a number
+ *  (a · b). So it is a vector when an odd number of the joined factors are. */
+function productIsVec(factors: Json[], vecs: Set<string>, funcs: Map<string, unknown>): boolean {
+  const parts: boolean[] = [];
+  let cross = false;
+  for (const f of factors) {
+    if (head(f) === 'HorizontalSpacing') continue;
+    if (nameOf(f) === CROSS) { cross = true; continue; }
+    const v = isVec(f, vecs, funcs);
+    if (cross && parts.length) parts.push(parts.pop()! || v);
+    else parts.push(v);
+    cross = false;
+  }
+  return parts.filter(Boolean).length % 2 === 1;
+}
+
 /** Whether an expression is a vector (from its form, and the names that are vectors): a list or
  *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
 function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
-  if (components(j)) return true;
+  if (components(j, vecs)) return true;
   const n = nameOf(j);
   if (n !== null) return vecs.has(n);
   if (!isArr(j)) return false;
@@ -186,7 +217,7 @@ function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean
     case 'Add': case 'Subtract': case 'Negate': return args.some((a) => isVec(a, vecs, funcs));
     case 'Divide': return isVec(args[0], vecs, funcs);
     case 'Delimiter': { const items = delimited(j); return items.length === 1 && isVec(items[0], vecs, funcs); }
-    case 'Multiply': return args.some((a) => isVec(a, vecs, funcs));
+    case 'Multiply': return productIsVec(args, vecs, funcs);
     case 'InvisibleOperator':
       // a(…) with a a vector is a·(…); g(…) of a function is a number.
       return args.some((a, k) => {
@@ -212,6 +243,8 @@ function normalize(latex: string) {
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')
     .replace(/\\differentialD\s*/g, 'd')
+    // × (cross product): a mark in the product, see CROSS.
+    .replace(/\\times(?![a-zA-Z])\s*/g, `\\cdot\\operatorname{${CROSS}}\\cdot `)
     // Compute Engine reads arcoth as Arccot; spell it as an inverse so it means artanh(1/x).
     .replace(/\\operatorname\{ar(c?)coth\}/g, '\\coth^{-1}')
     // A vector's name, written \vec{\mathbf{a}} (decorate.ts): Compute Engine reads \vec{a}.
@@ -344,6 +377,16 @@ export function compileProgram(latexes: string[]): LineResult[] {
       changed = true;
       if (!tDefined && mentions(d.expr, 't')) { curveParam.set(L, 't'); curveNames.add(name); } else vecLines.set(name, L);
     }
+    // r(t) = a × (…), F(x, y) = a + (y, x): vectors built from others, as curves and fields.
+    for (const [name, L] of funcs) {
+      const d = L.def as Extract<Def, { kind: 'func' }>;
+      if (!isVec(d.expr, vecNames(), funcs)) continue;
+      funcs.delete(name);
+      changed = true;
+      if (d.params.length === 1 && !AXES.has(d.params[0])) { curveParam.set(L, d.params[0]); curveNames.add(name); }
+      else if (d.params.every((p) => AXES.has(p))) vecLines.set(name, L);
+      else L.error = 'A field takes the coordinates, F(x, y) or F(x, y, z); a curve one parameter, r(t)';
+    }
   }
   for (const L of lines) {
     if (L.def?.kind === 'expr' && !L.error && !tDefined && mentions(L.def.expr, 't') && isVec(L.def.expr, vecNames(), funcs)) curveParam.set(L, 't');
@@ -418,6 +461,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
       if (curveNames.has(n)) throw new Error(`${n} is a curve: use its components here`);
       if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
+      if (n === CROSS) throw new Error('× goes between two vectors: a × b');
       if (assumed.has(n)) return () => 1;
       throw new UndefinedName(n);
     }
@@ -434,7 +478,16 @@ export function compileProgram(latexes: string[]): LineResult[] {
       case 'Add': { const fs = args.map((a) => node(a, params)); return (e) => { let s = 0; for (const f of fs) s += f(e); return s; }; }
       case 'Subtract': { const a = sub(0), b = sub(1); return (e) => a(e) - b(e); }
       case 'Negate': { const a = sub(0); return (e) => -a(e); }
-      case 'Multiply': { const fs = args.map((a) => node(a, params)); return (e) => { let s = 1; for (const f of fs) s *= f(e); return s; }; }
+      case 'Multiply': {
+        // With vectors in it: a · b, (a × b) · c, a · î.
+        if (args.some((a) => nameOf(a) === CROSS || isVec(a, vecNames(), funcs))) {
+          const r = product(args, params);
+          if ('v' in r) throw new Error('This is a vector, where a number is needed: |…| is its length');
+          return r.s;
+        }
+        const fs = args.map((a) => node(a, params));
+        return (e) => { let s = 1; for (const f of fs) s *= f(e); return s; };
+      }
       case 'Divide': case 'Rational': { const a = sub(0), b = sub(1); return (e) => a(e) / b(e); }
       case 'Power': {
         const a = sub(0), b = sub(1);
@@ -510,7 +563,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
   /** A vector expression as three component functions (z = 0 for a 2D one): a list or î ĵ k̂ sum,
    *  a vector's name, and sums, differences, multiples and quotients of those. */
   function vec(j: Json, params: string[]): Vec {
-    const comps = components(j);
+    const comps = components(j, vecNames());
     if (comps) {
       const fs = comps.map((c) => node(c, params));
       return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
@@ -535,11 +588,16 @@ export function compileProgram(latexes: string[]): LineResult[] {
       case 'Add': return { dim: dimOf(vs), fs: map3((k) => { const fs = vs.map((v) => v.fs[k]); return (e) => { let s = 0; for (const f of fs) s += f(e); return s; }; }) };
       case 'Subtract': return { dim: dimOf(vs), fs: map3((k) => { const a = vs[0].fs[k], b = vs[1].fs[k]; return (e) => a(e) - b(e); }) };
       case 'Negate': return { dim: vs[0].dim, fs: map3((k) => { const a = vs[0].fs[k]; return (e) => -a(e); }) };
-      case 'Multiply': case 'InvisibleOperator': {
+      case 'Multiply': {
+        const r = product(args, params);
+        if ('s' in r) throw new Error('This is a number (a dot product), where a vector is needed');
+        return r.v;
+      }
+      case 'InvisibleOperator': {
         // One vector factor times numbers: 2a, x F, \frac{1}{r} a.
         const factors = args.filter((f) => head(f) !== 'HorizontalSpacing');
         const at = factors.map((f) => isVec(f, vecNames(), funcs));
-        if (at.filter(Boolean).length !== 1) throw new Error("Two vectors can't be multiplied (yet): use their components");
+        if (at.filter(Boolean).length !== 1) throw new Error('Between two vectors write a · b (dot product) or a × b (cross product)');
         const k = at.indexOf(true);
         const v = vec(factors[k], params);
         const rest = factors.filter((_, i) => i !== k);
@@ -554,6 +612,46 @@ export function compileProgram(latexes: string[]): LineResult[] {
       }
     }
     throw new Error("Can't read this as a vector");
+  }
+
+  /** A product written with · and ×, of numbers and vectors (see productIsVec): × first, then left
+   *  to right. Two vectors: · is the dot product (a number), × the cross product (a 3D vector; a 2D
+   *  vector has z = 0). With a number either is the usual product. */
+  function product(factors: Json[], params: string[]): { s: Fn } | { v: Vec } {
+    type Val = { s: Fn } | { v: Vec };
+    const scale = (c: Fn, v: Vec): Val => ({ v: { dim: v.dim, fs: v.fs.map((a) => (e: Env) => c(e) * a(e)) as Vec['fs'] } });
+    const times = (a: Val, b: Val, cross: boolean): Val => {
+      if ('s' in a && 's' in b) { const f = a.s, g = b.s; return { s: (e) => f(e) * g(e) }; }
+      if ('s' in a) return scale(a.s, (b as { v: Vec }).v);
+      if ('s' in b) return scale(b.s, a.v);
+      const [a1, a2, a3] = a.v.fs, [b1, b2, b3] = b.v.fs;
+      if (!cross) return { s: (e) => a1(e) * b1(e) + a2(e) * b2(e) + a3(e) * b3(e) };
+      return {
+        v: {
+          dim: 3,
+          fs: [
+            (e) => a2(e) * b3(e) - a3(e) * b2(e),
+            (e) => a3(e) * b1(e) - a1(e) * b3(e),
+            (e) => a1(e) * b2(e) - a2(e) * b1(e),
+          ],
+        },
+      };
+    };
+    const parts: Val[] = [];
+    let cross = false;
+    for (const f of factors) {
+      if (head(f) === 'HorizontalSpacing') continue;
+      if (nameOf(f) === CROSS) {
+        if (!parts.length || cross) throw new Error('× goes between two vectors: a × b');
+        cross = true;
+        continue;
+      }
+      const val: Val = isVec(f, vecNames(), funcs) ? { v: vec(f, params) } : { s: node(f, params) };
+      parts.push(cross ? times(parts.pop()!, val, true) : val);
+      cross = false;
+    }
+    if (cross || !parts.length) throw new Error('× goes between two vectors: a × b');
+    return parts.reduce((a, b) => times(a, b, false));
   }
 
   /** A field: a vector expression in x, y, z. */
@@ -618,6 +716,13 @@ export function compileProgram(latexes: string[]): LineResult[] {
         return { kind: 'field', name: nextName('F', L), dim, fn };
       }
       if (mentions(d.expr, 't') && !tDefined) throw new Error('Write a curve as a list in t: (x(t), y(t), z(t)) or x(t) î + y(t) ĵ + z(t) k̂');
+      // A number worked out from the list (a · b, |a × b|): its value.
+      let f: Fn | null = null;
+      try { f = node(d.expr, []); } catch (e) { if (e instanceof UndefinedName) throw e; }
+      if (f && !varies(f)) {
+        const value = f({ x: 0, y: 0, z: 0, args: [] });
+        if (Number.isFinite(value)) return { kind: 'value', name: '', value, slider: false };
+      }
       throw new Error('Write a field: (u, v), F = (u, v) or F = u î + v ĵ');
     }
     if (d.kind === 'func') {
