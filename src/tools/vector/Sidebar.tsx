@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { UNIT_SHORTCUTS, hatUnits } from './math/units';
 import { flushSync } from 'react-dom';
 import { useStore, type Row } from './store';
 import { prettyName, type LineResult } from './math/compile';
 import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
+import { FunctionsPanel } from '../../shared/FunctionsPanel';
+import { CATALOG } from './math/catalog';
 
 // Typing these words turns them into functions instead of a product of letters.
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
@@ -23,6 +25,8 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
 export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
   const rows = useStore((s) => s.rows);
   const { insertAfter, clearAll } = useStore.getState();
+  const [showFunctions, setShowFunctions] = useState(false);
+  const closeFunctions = useCallback(() => setShowFunctions(false), []);
   return (
     <aside className="vf-sidebar">
       <div className="vf-side-head">
@@ -31,6 +35,17 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <button className="vf-btn" onClick={() => insertAfter([...rows].reverse().find((r) => r.latex.trim())?.id ?? null)} title="Add a line">
             <span aria-hidden="true">+</span> New
           </button>
+          <button
+            className={`vf-btn ${showFunctions ? 'on' : ''}`}
+            title="Insert a function"
+            data-functions-toggle
+            aria-expanded={showFunctions}
+            // Keep the caret in the line being edited, so the function goes there.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setShowFunctions((v) => !v)}
+          >
+            <span className="fn-icon">ƒ</span> Functions
+          </button>
           <button className="vf-btn vf-icon" onClick={clearAll} title="Clear the list" aria-label="Clear the list">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
@@ -38,6 +53,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           </button>
         </div>
       </div>
+      {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
       <div className="vf-cards">
         {rows.map((r, i) => (
           <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} />

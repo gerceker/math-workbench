@@ -7,7 +7,8 @@ import { fmtComplex, fmtNum } from '../math/format';
 import { fmtT, parseT } from '../math/tvalue';
 import { MathInput } from './MathInput';
 import { SettingsPanel } from './SettingsPanel';
-import { FunctionsPanel } from './FunctionsPanel';
+import { FunctionsPanel } from '../../../shared/FunctionsPanel';
+import { CATALOG } from '../math/catalog';
 import { ColorMenu } from './ColorMenu';
 import { OP_COLOR, OP_SYMBOL, fmtOp, opValue } from '../graph/vectorOps';
 
@@ -119,7 +120,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
         </div>
       </div>
 
-      {showFunctions && <FunctionsPanel onClose={closeFunctions} />}
+      {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
       {showSettings && <SettingsPanel />}
 
       <div className="cards">

@@ -144,6 +144,8 @@ function normalize(latex: string) {
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')
     .replace(/\\differentialD\s*/g, 'd')
+    // Compute Engine reads arcoth as Arccot; spell it as an inverse so it means artanh(1/x).
+    .replace(/\\operatorname\{ar(c?)coth\}/g, '\\coth^{-1}')
     .trim();
 }
 
@@ -196,6 +198,8 @@ const UNARY: Record<string, (a: number) => number> = {
   Sinh: Math.sinh, Cosh: Math.cosh, Tanh: Math.tanh, Coth: (a) => 1 / Math.tanh(a),
   Sech: (a) => 1 / Math.cosh(a), Csch: (a) => 1 / Math.sinh(a),
   Arsinh: Math.asinh, Arcosh: Math.acosh, Artanh: Math.atanh,
+  Arccsc: (a) => Math.asin(1 / a), Arcsec: (a) => Math.acos(1 / a),
+  Arcoth: (a) => Math.atanh(1 / a), Arsech: (a) => Math.acosh(1 / a), Arcsch: (a) => Math.asinh(1 / a),
   Exp: Math.exp, Ln: Math.log, Lb: Math.log2, Lg: Math.log10, Sqrt: Math.sqrt, Abs: Math.abs,
   Floor: Math.floor, Ceil: Math.ceil, Ceiling: Math.ceil, Round: Math.round, Sign: Math.sign,
   Square: (a) => a * a,
@@ -206,6 +210,16 @@ const WORD: Record<string, (...a: number[]) => number> = {
   abs: Math.abs, sign: Math.sign, sgn: Math.sign, floor: Math.floor, ceil: Math.ceil, round: Math.round,
   min: Math.min, max: Math.max, atan2: Math.atan2, arctan2: Math.atan2, mod: (a, b) => a - b * Math.floor(a / b),
   sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  csc: UNARY.Csc, sec: UNARY.Sec, cot: UNARY.Cot, csch: UNARY.Csch, sech: UNARY.Sech, coth: UNARY.Coth,
+  arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, arccot: UNARY.Arccot,
+  arsinh: Math.asinh, arcosh: Math.acosh, artanh: Math.atanh, asinh: Math.asinh, acosh: Math.acosh, atanh: Math.atanh,
+  arcsinh: Math.asinh, arccosh: Math.acosh, arctanh: Math.atanh,
+  arcsch: UNARY.Arcsch, arsech: UNARY.Arsech, arcoth: UNARY.Arcoth,
+};
+/** f⁻¹ written as \sin^{-1}: the inverse functions. */
+const INVERSE: Record<string, string> = {
+  Sin: 'Arcsin', Cos: 'Arccos', Tan: 'Arctan', Cot: 'Arccot', Csc: 'Arccsc', Sec: 'Arcsec',
+  Sinh: 'Arsinh', Cosh: 'Arcosh', Tanh: 'Artanh', Coth: 'Arcoth', Sech: 'Arsech', Csch: 'Arcsch',
 };
 const CONST: Record<string, number> = { Pi: Math.PI, ExponentialE: Math.E, e: Math.E, Pi2: 2 * Math.PI, tau: 2 * Math.PI };
 
@@ -322,6 +336,12 @@ export function compileProgram(latexes: string[]): LineResult[] {
       case 'Mod': { const a = sub(0), b = sub(1); return (e) => { const x = a(e), m = b(e); return x - m * Math.floor(x / m); }; }
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
       case 'InvisibleOperator': return invisible(args, params);
+      case 'Apply': {
+        // \sin^{-1}(x): Apply(InverseFunction(Sin), x)
+        const fnName = head(args[0]) === 'InverseFunction' ? INVERSE[String((args[0] as Json[])[1])] : undefined;
+        if (fnName && args.length === 2) { const a = sub(1), f = UNARY[fnName]; return (e) => f(a(e)); }
+        break;
+      }
       case 'Sequence': throw new Error('A list (a, b) is only a field: F = (u, v)');
       case 'Equal': throw new Error('Only one = in a line');
     }
@@ -348,7 +368,9 @@ export function compileProgram(latexes: string[]): LineResult[] {
           fs.push((e) => body({ x: e.x, y: e.y, z: e.z, args: argFs.map((f) => f(e)) }));
           continue;
         }
-        if (WORD[n]) { const w = WORD[n]; fs.push((e) => w(...argFs.map((f) => f(e)))); continue; }
+        // A built-in word, or a function the parser named (\exp( … ) comes as Exp then a bracket).
+        const w = WORD[n] ?? (argFs.length === 1 ? UNARY[n] : undefined);
+        if (w) { fs.push((e) => w(...argFs.map((f) => f(e)))); continue; }
         if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
         // Not a function: a product, a·(…).
         const a = node(it, params);

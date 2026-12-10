@@ -3,7 +3,6 @@ import { useState } from 'react';
 import * as THREE from 'three';
 import { MathfieldElement } from 'mathlive';
 import 'mathlive/fonts.css';
-import 'mathlive/static.css'; // layout for typeset labels (Functions panel)
 import './styles.css';
 import App from './App';
 import { ErrorBoundary, RecoveryScreen, Watchdog, startBoot } from './recovery';

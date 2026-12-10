@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { convertLatexToMarkup } from 'mathlive';
-import { CATALOG } from '../math/catalog';
-import { useStore } from '../store';
+import 'mathlive/static.css'; // layout for the typeset button labels
 import { insertInto, lastFocusedRow } from './MathInput';
+import './FunctionsPanel.css';
+import type { CatalogGroup } from './catalog';
+
+// The Functions popover of a tool's expression list: buttons by category; clicking one inserts it
+// into the line being edited.
 
 // Typeset each button label once.
 const markup = new Map<string, string>();
@@ -12,8 +16,12 @@ const render = (latex: string) => {
   return m;
 };
 
-/** Popover listing every function by category; clicking one inserts it into the current line. */
-export function FunctionsPanel({ onClose }: { onClose: () => void }) {
+/** The list's lines and focus, as a tool's store has them. */
+type ListState = { rows: { id: string }[]; focusId: string | null; setFocus: (id: string | null) => void };
+
+/** Popover listing every function by category. The button that opens it carries
+ *  data-functions-toggle (a click on it doesn't count as a click outside). */
+export function FunctionsPanel({ catalog, list, onClose }: { catalog: CatalogGroup[]; list: () => ListState; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,12 +46,10 @@ export function FunctionsPanel({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const insert = (latex: string) => {
-    const { rows, focusId, setFocus } = useStore.getState();
+    const { rows, focusId, setFocus } = list();
     // The line being edited, else the one edited last, else the empty line at the bottom.
     const last = lastFocusedRow();
-    const id =
-      focusId ??
-      (last && rows.some((r) => r.id === last) ? last : rows[rows.length - 1].id);
+    const id = focusId ?? (last && rows.some((r) => r.id === last) ? last : rows[rows.length - 1].id);
     setFocus(id);
     insertInto(id, latex);
     onClose();
@@ -51,7 +57,7 @@ export function FunctionsPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fn-panel" ref={ref} role="dialog" aria-label="Functions">
-      {CATALOG.map((g) => (
+      {catalog.map((g) => (
         <section key={g.name}>
           <h3>{g.name}</h3>
           <div className="fn-grid">

@@ -2,12 +2,7 @@
 // `latex` is what gets inserted into the focused line: #0 becomes the current selection
 // (or an empty slot to type into) and #? another empty slot. `label` is how the button shows it.
 
-export type CatalogItem = { label: string; latex: string; title: string };
-export type CatalogGroup = { name: string; items: CatalogItem[] };
-
-const call = (fn: string) => `${fn}\\left(#0\\right)`;
-const item = (label: string, latex: string, title: string): CatalogItem => ({ label, latex, title });
-const op = (name: string) => `\\operatorname{${name}}`;
+import { call, item, op, type CatalogGroup } from '../../../shared/catalog';
 
 export const CATALOG: CatalogGroup[] = [
   {

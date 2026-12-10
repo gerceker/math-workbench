@@ -24,7 +24,7 @@ npm run build    # production build in dist/
 | `src/main.tsx` | The site: hash routes (`#/` the main page, `#/<tool>` a tool), the theme on `<html>` |
 | `src/tools.ts` | The list of tools: name, description, page (loaded only when opened) |
 | `src/pages/Home.tsx` | The main page: a card for each tool |
-| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`), the math input of a line (`MathInput.tsx`), canvas palettes (`palette.ts`), colour maps (`colormaps.ts`), number formatting (`format.ts`) |
+| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`), the math input of a line (`MathInput.tsx`), the Functions popover (`FunctionsPanel.tsx`, filled from a tool's list written with `catalog.ts`), canvas palettes (`palette.ts`), colour maps (`colormaps.ts`), number formatting (`format.ts`) |
 | `src/shared/plot2d/` | The 2D plane view (grid, axes, drag, hover; `View2D.tsx`) streamlines and particle flow (`FlowLayer.tsx`) of any 2D field |
 | `src/shared/plot3d/` | Text labels pinned to 3D points |
 | `src/tools/complex/` | The complex grapher ([its README](src/tools/complex/README.md)) |

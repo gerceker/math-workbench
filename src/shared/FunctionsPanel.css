@@ -1,0 +1,25 @@
+/* The Functions popover (FunctionsPanel.tsx), shared by the tools. */
+.fn-icon { font-family: 'Times New Roman', serif; font-style: italic; font-size: 16px; line-height: 1; }
+
+.fn-panel {
+  position: absolute; z-index: 20; top: 50px; left: 12px; right: 12px; max-height: min(520px, calc(100% - 64px));
+  overflow-y: auto; padding: 6px 14px 14px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.35), var(--shadow);
+  animation: fn-in 0.12s ease-out;
+}
+@keyframes fn-in { from { opacity: 0; transform: translateY(-4px); } }
+.fn-panel::-webkit-scrollbar { width: 8px; }
+.fn-panel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+.fn-panel h3 {
+  position: sticky; top: -6px; z-index: 1; margin: 0 -14px; padding: 12px 14px 7px; background: var(--panel);
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); font-weight: 600;
+}
+.fn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fn-btn {
+  height: 40px; border-radius: 8px; border: 1px solid var(--line-soft); background: var(--card); cursor: pointer;
+  font-size: 15px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  transition: border-color 0.12s, background 0.12s, transform 0.06s;
+}
+.fn-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.fn-btn:active { transform: translateY(1px); }
+.fn-btn .ML__latex { pointer-events: none; }

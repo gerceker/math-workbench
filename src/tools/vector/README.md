@@ -31,6 +31,10 @@ Other lines define names the fields can use:
 
 An undefined name gets a **Define** button, which adds `name = 1`.
 
+**ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, trigonometric and
+hyperbolic functions and their inverses, exp and logs, roots, |x|, sign, max, min, floor, ceil, round, mod,
+atan2, constants); a click inserts it into the line being edited (`math/catalog.ts`).
+
 ## Views
 
 - **2D**: arrows on a lattice of the plane (fixed to the plane, so they slide with it), or **Streamlines**
@@ -60,7 +64,7 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `math/compile.ts` | The expression list → fields (x, y, z) ↦ (u, v, w), values, variables, functions; divergence and curl |
 | `store.ts` | Lines and settings, saved under `math-workbench:vector` |
 | `App.tsx` | Compiles the lines, the top bar (2D / 3D) and the page |
-| `Sidebar.tsx` | The expression list: lines, sliders, Define buttons, the how-to |
+| `Sidebar.tsx` | The expression list: lines, sliders, Define buttons, the Functions panel, the how-to |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
