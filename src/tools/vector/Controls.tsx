@@ -3,7 +3,7 @@ import type { FieldItem } from './App';
 import { clamp3d } from './Plot3D';
 
 /** The bar over the plot: how the field is drawn, and the view buttons. */
-export function Controls({ fields }: { fields: FieldItem[] }) {
+export function Controls({ fields, vectors }: { fields: FieldItem[]; vectors: boolean }) {
   const s = useStore((st) => st.settings);
   const set = useStore((st) => st.setSettings);
   const reset = useStore((st) => st.resetView);
@@ -46,6 +46,13 @@ export function Controls({ fields }: { fields: FieldItem[] }) {
             onChange={(e) => set(is2d ? { density2d: +e.target.value } : { density3d: +e.target.value })}
           />
         </label>
+        {vectors && (
+          <div className="vf-seg" role="radiogroup" aria-label="Draw constant vectors as">
+            {([['arrow', 'Vectors', 'Constant vectors as arrows from the origin'], ['point', 'Points', 'Constant vectors as the points at their tips']] as const).map(([k, t, tip]) => (
+              <button key={k} role="radio" title={tip} aria-checked={s.vectorStyle === k} className={s.vectorStyle === k ? 'on' : ''} onClick={() => set({ vectorStyle: k })}>{t}</button>
+            ))}
+          </div>
+        )}
         {slice && (
           <label className="vf-chip vf-slice" title="A 3D field in the 2D view: its (u, v) on this plane">
             z =

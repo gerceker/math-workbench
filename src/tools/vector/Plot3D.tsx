@@ -144,7 +144,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
             />
           ))}
         {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
-        {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} />)}
+        {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} point={settings.vectorStyle === 'point'} />)}
         <Labels items={labels} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
         <WindowControls />
@@ -519,12 +519,23 @@ function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, numb
   );
 }
 
-/** A constant vector: an arrow from the origin to a (scene units), when the origin is in the box. */
-function Vector3D({ vector, center, k }: { vector: VectorItem; center: [number, number, number]; k: number }) {
+/** A constant vector: an arrow from the origin to a (scene units), when the origin is in the box; or
+ *  a ball at a, when that is in the box. */
+function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [number, number, number]; k: number; point: boolean }) {
   const [cx, cy, cz] = center;
   const o = new THREE.Vector3(-cx / k, -cy / k, -cz / k);
-  if (Math.max(Math.abs(o.x), Math.abs(o.y), Math.abs(o.z)) > S) return null;
   const d = new THREE.Vector3(...vector.value).divideScalar(k);
+  if (point) {
+    const p = o.clone().add(d);
+    if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > S) return null;
+    return (
+      <mesh position={p}>
+        <sphereGeometry args={[S * 0.045, 24, 16]} />
+        <meshStandardMaterial color={vector.color} roughness={0.5} />
+      </mesh>
+    );
+  }
+  if (Math.max(Math.abs(o.x), Math.abs(o.y), Math.abs(o.z)) > S) return null;
   const len = d.length();
   if (!(len > 1e-6)) return null;
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());

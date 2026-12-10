@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useStore } from './store';
 import { decorateVectors } from './math/decorate';
+import { vectorDrag, type VectorDrag } from './math/drag';
 import { compileProgram, type CurveFn, type FieldFn, type LineResult } from './math/compile';
 import { useTheme } from '../../shared/theme';
 import { CURVE_COLORS } from '../../shared/palette';
@@ -12,8 +13,9 @@ import { Controls } from './Controls';
 
 /** A field to draw: its line, name, 2 or 3 components, and its colour (used when several are shown). */
 export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
-/** A constant vector (a = (1, 2)), drawn as one arrow from the origin. */
-export type VectorItem = { key: string; name: string; dim: 2 | 3; value: [number, number, number]; color: string };
+/** A constant vector (a = (1, 2)), drawn as one arrow from the origin (or a point). drag: set when its
+ *  line is written out in numbers, so dragging it on the plane can rewrite the line. */
+export type VectorItem = { key: string; name: string; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null };
 /** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
@@ -50,7 +52,7 @@ export default function App() {
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
-    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, dim: r.dim, value: r.value, color });
+    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
     else if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
     else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
   });
@@ -62,7 +64,7 @@ export default function App() {
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
         <main className="vf-stage">
           {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} />}
-          <Controls fields={fields} />
+          <Controls fields={fields} vectors={vectors.length > 0} />
         </main>
       </div>
     </div>

@@ -29,6 +29,8 @@ export type Settings = {
   center3d: [number, number, number];
   /** 2D view of a 3D field: the plane z = zSlice. */
   zSlice: number;
+  /** Constant vectors (a = (1, 2)): arrows from the origin, or points at their tips. */
+  vectorStyle: 'arrow' | 'point';
   /** The parameter interval of a curve that has none of its own. */
   tMin: number;
   tMax: number;
@@ -36,7 +38,7 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
-  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, tMin: 0, tMax: 2 * Math.PI,
+  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI,
 };
 
 type State = {

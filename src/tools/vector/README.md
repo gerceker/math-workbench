@@ -42,6 +42,12 @@ vector: its card shows its value and length, and it is drawn as one arrow from t
 name (`F = a`) it is a field: the same arrow everywhere. Two vectors can't be multiplied yet (no dot or cross
 product).
 
+The bar over the plot chooses how constant vectors are drawn: **Vectors** (arrows from the origin) or
+**Points** (the point at each tip; a ball in 3D). In the 2D view a constant vector whose line is written
+out in numbers (`a = (2, 1)`, `b = 2î − ĵ`, also with fractions) can be dragged by its tip or point, as
+numbers can in the complex grapher: the line is rewritten in the same form, rounded for the zoom (a 3D
+vector keeps its z). One worked out from others (`c = 2b`) stays where it is; dragging there moves the view.
+
 A name that holds a vector, a field or a curve is written bold with an arrow, **a⃗** (`\vec{\mathbf{a}}`),
 wherever it appears; other names stay plain. This happens as you type, in the line being edited too (the
 caret stays where it was). If a name stops being a vector (`a = 3`), the arrow comes off again.
@@ -101,8 +107,9 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `App.tsx` | Compiles the lines, the top bar (2D / 3D) and the page |
 | `Sidebar.tsx` | The expression list: lines, sliders, curve intervals, Define buttons, the Functions panel, the how-to |
 | `math/decorate.ts` | Writes the names that hold vectors as bold with an arrow |
+| `math/drag.ts` | Which vectors can be dragged, and their line rewritten for a new value |
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
-| `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer |
+| `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
 

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
 import { SEQUENTIAL_LUT, lutCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
-import { View2DCanvas, drawArrow, viewScale, type View2D } from '../../shared/plot2d/View2D';
+import { View2DCanvas, drawArrow, viewScale, type Grab, type View2D } from '../../shared/plot2d/View2D';
+import { vectorLatex } from './math/drag';
 import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
 import { FlowLayer } from '../../shared/plot2d/FlowLayer';
 import { SCENE } from '../../shared/palette';
@@ -133,7 +134,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
+        deps={[fields, curves, vectors, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
         drawUnder={(g, v) => {
           if (!fields.length) return;
           const scaleH = magnitudeScale(fields, v, z0);
@@ -193,7 +194,8 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
             }
           });
         }}
-        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawVectors(g, v, vectors, SCENE[theme].bg); }}
+        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); }}
+        grab={(sx, sy, v) => grabVector(vectors, sx, sy, v)}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
 
@@ -264,17 +266,28 @@ function drawCurves(g: CanvasRenderingContext2D, v: View2D, curves: CurveItem[],
   }
 }
 
-/** Constant vectors: an arrow from the origin to (a₁, a₂), its name by the tip. A 3D vector is drawn
- *  from above. */
-function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem[], bg: string) {
+/** Constant vectors: an arrow from the origin to (a₁, a₂), or a point there, its name by the tip.
+ *  A 3D vector is drawn from above. */
+function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem[], bg: string, points: boolean) {
   const ox = v.px(0), oy = v.py(0);
   for (const a of vectors) {
     const dx = v.px(a.value[0]) - ox, dy = v.py(a.value[1]) - oy;
     const len = Math.hypot(dx, dy);
-    if (len < 1) continue;
-    const ang = Math.atan2(dy, dx);
-    drawArrow(g, ox, oy, ang, len, bg, { fromTail: true, width: 6, head: Math.min(16, len * 0.5) + 2 });
-    drawArrow(g, ox, oy, ang, len, a.color, { fromTail: true, width: 3, head: Math.min(16, len * 0.5) });
+    if (!points && len < 1) continue;
+    // The name goes on past the tip (up and to the right for a point at the origin).
+    const ang = len < 1 ? -Math.PI / 4 : Math.atan2(dy, dx);
+    if (points) {
+      g.beginPath();
+      g.arc(ox + dx, oy + dy, 5.5, 0, 2 * Math.PI);
+      g.fillStyle = a.color;
+      g.lineWidth = 2.5;
+      g.strokeStyle = bg;
+      g.stroke();
+      g.fill();
+    } else {
+      drawArrow(g, ox, oy, ang, len, bg, { fromTail: true, width: 6, head: Math.min(16, len * 0.5) + 2 });
+      drawArrow(g, ox, oy, ang, len, a.color, { fromTail: true, width: 3, head: Math.min(16, len * 0.5) });
+    }
     g.font = 'italic 600 15px "Times New Roman", serif';
     g.fillStyle = a.color;
     g.textAlign = 'center';
@@ -285,6 +298,24 @@ function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem
     g.strokeText(pretty(a.name), tx, ty);
     g.fillText(pretty(a.name), tx, ty);
   }
+}
+
+/** The draggable vector whose tip (or point) is under screen point (sx, sy), if any: moving the
+ *  pointer rewrites its line with the new value (keeping the offset at which it was grabbed, and a 3D
+ *  vector's z). */
+function grabVector(vectors: VectorItem[], sx: number, sy: number, v: View2D): Grab | null {
+  let best: VectorItem | null = null, bestD = 14;
+  for (const a of vectors) {
+    if (!a.drag) continue;
+    const d = Math.hypot(v.px(a.value[0]) - sx, v.py(a.value[1]) - sy);
+    if (d <= bestD) { bestD = d; best = a; }
+  }
+  if (!best) return null;
+  const { key, drag, value, dim } = best;
+  const dx = value[0] - (sx - v.ox) / v.scale, dy = value[1] + (sy - v.oy) / v.scale;
+  return {
+    move: (x, y, view) => useStore.getState().setLatex(key, vectorLatex(drag!, x + dx, y + dy, dim === 3 ? value[2] : null, view.scale)),
+  };
 }
 
 /** A one-colour table, for streamlines drawn in a field's own colour. */
