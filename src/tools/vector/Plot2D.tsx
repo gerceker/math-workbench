@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
 import { SEQUENTIAL_LUT, lutCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { View2DCanvas, drawArrow, viewScale, type View2D } from '../../shared/plot2d/View2D';
 import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
+import { FlowLayer } from '../../shared/plot2d/FlowLayer';
+import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
 import type { FieldItem } from './App';
@@ -53,6 +55,11 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
   const [H, setH] = useState(1);
   const single = fields.length === 1;
   const streams = settings.style2d === 'streams';
+  const flow = settings.style2d === 'flow';
+  // Streamlines and flow follow the first field shown (several would cross each other).
+  const first = fields[0];
+  const flowField = useMemo(() => (first ? planar(first, settings.zSlice) : null), [first?.fn, settings.zSlice]);
+  const flowLut = useMemo(() => (single || !first ? lut : solidLut(first.color)), [single, first?.color, lut]);
 
   // Streamlines are traced again only when the view or the field changes, and while the view moves
   // (drag, wheel) the last picture is moved along until it has been still for a moment.
@@ -112,7 +119,14 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
 
   return (
     <div className="vf-plot" ref={host}>
+      {flow && (
+        <FlowLayer
+          className="vf-flow" field={flowField} view={settings} density={settings.density2d} H={H}
+          lut={flowLut} bg={SCENE[theme].bg}
+        />
+      )}
       <View2DCanvas
+        transparent={flow}
         settings={settings}
         onPan={setSettings}
         real
@@ -123,6 +137,7 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
           if (!fields.length) return;
           const scaleH = magnitudeScale(fields, v, z0);
           if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
+          if (flow) return; // the particles are drawn by the flow layer below
           if (streams) {
             const f = fields[0];
             const dpr = g.getTransform().a || 1;
@@ -181,7 +196,7 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
       />
 
       <div className="vf-legend">
-        {single || streams ? (
+        {single || streams || flow ? (
           <div className="vf-legend-bar">
             <div className="bar" style={{ background: single ? sequentialCss(theme) : fields[0]?.color }} />
             <div className="ticks"><span>0</span><span>|F| {fmtNum(H)}</span></div>
@@ -190,7 +205,7 @@ export function Plot2D({ fields }: { fields: FieldItem[] }) {
         {!single && fields.length > 0 && (
           <div className="vf-legend-list">
             {fields.map((f) => <span key={f.key}><i style={{ background: f.color }} />{pretty(f.name)}</span>)}
-            {streams && <span className="vf-legend-note">streamlines of {pretty(fields[0].name)}</span>}
+            {(streams || flow) && <span className="vf-legend-note">{streams ? 'streamlines' : 'flow'} of {pretty(fields[0].name)}</span>}
           </div>
         )}
         {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}

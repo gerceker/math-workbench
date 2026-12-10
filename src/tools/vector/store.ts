@@ -8,8 +8,10 @@ export type Row = { id: string; latex: string; hidden: boolean };
 
 export type Settings = {
   view: '2d' | '3d';
-  /** 2D: arrows on a lattice, or streamlines. */
-  style2d: 'arrows' | 'streams';
+  /** 2D: arrows on a lattice, streamlines, or particles flowing along the field. */
+  style2d: 'arrows' | 'streams' | 'flow';
+  /** 3D: arrows filling the box, or particles flowing through it. */
+  style3d: 'arrows' | 'flow';
   /** Arrow length grows with |F| (otherwise all arrows have the same length). */
   scaled: boolean;
   /** 2D: arrows per side of the view; 3D: arrows per edge of the box. */
@@ -27,7 +29,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  view: '2d', style2d: 'arrows', scaled: false, density2d: 22, density3d: 7,
+  view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
   centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, zSlice: 0,
 };
 

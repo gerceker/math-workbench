@@ -29,16 +29,19 @@ An undefined name gets a **Define** button, which adds `name = 1`.
 ## Views
 
 - **2D**: arrows on a lattice of the plane (fixed to the plane, so they slide with it), or **Streamlines**
-  (evenly spaced field lines, as in matplotlib's streamplot). Drag to move, scroll or pinch to zoom at the
+  (evenly spaced field lines, as in matplotlib's streamplot), or **Flow** (particles drifting along the field,
+  leaving fading trails). Drag to move, scroll or pinch to zoom at the
   pointer. Hovering shows F, |F|, ∇·F and ∇×F (the scalar ∂v/∂x − ∂u/∂y) of each field at the pointer. A 3D field
   is shown on the plane z = c (the **z =** box).
-- **3D**: arrows filling the box [−R, R]³ (a 2D field: on the plane z = 0). Drag to orbit, scroll to zoom at the
+- **3D**: arrows filling the box [−R, R]³ (a 2D field: on the plane z = 0), or **Flow**: particles with trails
+  moving through the box. Drag to orbit, scroll to zoom at the
   pointer, right-drag to pan. The +/− buttons change the box.
 
 One field is coloured by |F| (plasma; the scale is about the 95th percentile of |F| in view, so a singularity
 doesn't wash it out). Several fields each get their own colour, and in 2D they sit side by side in each cell.
 **length ∝ |F|** makes arrow length grow with |F| instead of all being equal; **density** sets how many arrows
-(or how close the streamlines are).
+(or how close the streamlines are, or how many particles). Flow follows the first visible field; particles move
+faster and brighter where |F| is larger, and start again somewhere else after a few seconds.
 
 Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ ∂w/∂z), and in 3D
 ∇×F = (∂w/∂y − ∂v/∂z, ∂u/∂z − ∂w/∂x, ∂v/∂x − ∂u/∂y).

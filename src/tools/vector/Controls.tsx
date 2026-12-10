@@ -13,14 +13,20 @@ export function Controls({ fields }: { fields: FieldItem[] }) {
   return (
     <>
       <div className="vf-toolbar">
-        {is2d && (
+        {is2d ? (
           <div className="vf-seg" role="radiogroup" aria-label="Draw the field as">
-            {([['arrows', 'Arrows'], ['streams', 'Streamlines']] as const).map(([k, t]) => (
+            {([['arrows', 'Arrows'], ['streams', 'Streamlines'], ['flow', 'Flow']] as const).map(([k, t]) => (
               <button key={k} role="radio" aria-checked={s.style2d === k} className={s.style2d === k ? 'on' : ''} onClick={() => set({ style2d: k })}>{t}</button>
             ))}
           </div>
+        ) : (
+          <div className="vf-seg" role="radiogroup" aria-label="Draw the field as">
+            {([['arrows', 'Arrows'], ['flow', 'Flow']] as const).map(([k, t]) => (
+              <button key={k} role="radio" aria-checked={s.style3d === k} className={s.style3d === k ? 'on' : ''} onClick={() => set({ style3d: k })}>{t}</button>
+            ))}
+          </div>
         )}
-        {(!is2d || s.style2d === 'arrows') && (
+        {(is2d ? s.style2d === 'arrows' : s.style3d === 'arrows') && (
           <button
             className={`vf-chip ${s.scaled ? 'on' : ''}`}
             aria-pressed={s.scaled}
@@ -30,7 +36,7 @@ export function Controls({ fields }: { fields: FieldItem[] }) {
             length ∝ |F|
           </button>
         )}
-        <label className="vf-chip vf-range" title={is2d ? 'How many arrows (or how close the streamlines are)' : 'Arrows per edge of the box'}>
+        <label className="vf-chip vf-range" title={is2d ? 'How many arrows (or streamlines, or particles)' : 'Arrows per edge of the box (or how many particles)'}>
           density
           <input
             type="range"
