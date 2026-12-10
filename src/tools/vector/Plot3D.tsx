@@ -105,14 +105,16 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
       { p: [S * 1.08, -S, -S], text: roundTo(cy - R, R), cls: 'tick' },
       { p: [-S * 1.08, -S * 1.08, S], text: roundTo(cz + R, R), cls: 'tick' },
     );
-    // Each constant vector's name, a little past its tip.
-    if (inside(ax, ay) && Math.abs(az) <= S) {
-      for (const a of vectors) {
-        const len = Math.hypot(...a.value);
-        if (!(len > 0)) continue;
-        const f = 1 + (S * 0.12 * k) / len;
-        items.push({ p: [ax + (a.value[0] * f) / k, ay + (a.value[1] * f) / k, az + (a.value[2] * f) / k], text: prettyName(a.name), cls: 'axis-name', color: a.color });
-      }
+    // Each constant vector's name, a little past its tip (when the tip is in the box).
+    for (const a of vectors) {
+      const len = Math.hypot(...a.value);
+      const tip = [ax + a.value[0] / k, ay + a.value[1] / k, az + a.value[2] / k];
+      if (!tip.every((c) => Math.abs(c) <= S)) continue;
+      const f = len > 0 ? (S * 0.12 * k) / len : 0;
+      const p: [number, number, number] = len > 0
+        ? [tip[0] + (a.value[0] * f) / k, tip[1] + (a.value[1] * f) / k, tip[2] + (a.value[2] * f) / k]
+        : [tip[0] + S * 0.08, tip[1] + S * 0.08, tip[2] + S * 0.08];
+      items.push({ p, text: prettyName(a.name), cls: 'axis-name', color: a.color });
     }
     return items;
   }, [R, cx, cy, cz, k, vectors]);
@@ -519,37 +521,47 @@ function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, numb
   );
 }
 
-/** A constant vector: an arrow from the origin to a (scene units), when the origin is in the box; or
- *  a ball at a, when that is in the box. */
+/** A constant vector: an arrow from the origin to a (scene units), cut where it leaves the box (its
+ *  head only when the tip is in the box); or a ball at a, when that is in the box. */
 function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [number, number, number]; k: number; point: boolean }) {
   const [cx, cy, cz] = center;
-  const o = new THREE.Vector3(-cx / k, -cy / k, -cz / k);
-  const d = new THREE.Vector3(...vector.value).divideScalar(k);
+  const o: P3 = [-cx / k, -cy / k, -cz / k];
+  const tip: P3 = [o[0] + vector.value[0] / k, o[1] + vector.value[1] / k, o[2] + vector.value[2] / k];
+  const tipIn = tip.every((c) => Math.abs(c) <= S);
   if (point) {
-    const p = o.clone().add(d);
-    if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > S) return null;
+    if (!tipIn) return null;
     return (
-      <mesh position={p}>
+      <mesh position={tip}>
         <sphereGeometry args={[S * 0.028, 24, 16]} />
         <meshStandardMaterial color={vector.color} roughness={0.5} />
       </mesh>
     );
   }
-  if (Math.max(Math.abs(o.x), Math.abs(o.y), Math.abs(o.z)) > S) return null;
-  const len = d.length();
-  if (!(len > 1e-6)) return null;
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
-  const head = Math.min(len * 0.3, S * 0.075), r = S * 0.009;
+  const seg = clipSegment(o, tip);
+  if (!seg) return null;
+  const [p, q] = seg.map((v) => new THREE.Vector3(...v));
+  const full = new THREE.Vector3(...tip).sub(new THREE.Vector3(...o)).length();
+  if (!(full > 1e-6)) return null;
+  const len = q.distanceTo(p);
+  const dir = new THREE.Vector3(...vector.value).normalize();
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const r = S * 0.009;
+  const head = tipIn ? Math.min(full * 0.3, S * 0.075, len) : 0;
+  const shaft = len - head;
   return (
-    <group position={o} quaternion={q}>
-      <mesh position={[0, (len - head) / 2, 0]}>
-        <cylinderGeometry args={[r, r, len - head, 14]} />
-        <meshStandardMaterial color={vector.color} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, len - head / 2, 0]}>
-        <coneGeometry args={[r * 3.2, head, 20]} />
-        <meshStandardMaterial color={vector.color} roughness={0.5} />
-      </mesh>
+    <group position={p} quaternion={quat}>
+      {shaft > 1e-6 && (
+        <mesh position={[0, shaft / 2, 0]}>
+          <cylinderGeometry args={[r, r, shaft, 14]} />
+          <meshStandardMaterial color={vector.color} roughness={0.5} />
+        </mesh>
+      )}
+      {head > 0 && (
+        <mesh position={[0, shaft + head / 2, 0]}>
+          <coneGeometry args={[r * 3.2, head, 20]} />
+          <meshStandardMaterial color={vector.color} roughness={0.5} />
+        </mesh>
+      )}
     </group>
   );
 }
