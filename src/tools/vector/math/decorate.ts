@@ -13,10 +13,12 @@ const decorated = (base: string) => (base.startsWith('\\') ? `\\vec{\\boldsymbol
 /** The line with every vector name back to a plain letter: \vec{\mathbf{a}}, \vec{a}, \mathbf{a} -> a
  *  (not \hat{\mathbf{k}}, a unit vector). */
 export function plainVectors(latex: string): string {
+  // A letter right after a command needs a space, or it joins it: \times\vec{b} -> \times b, not \timesb.
+  const name = (b: string, at: number, s: string) => (/^[a-zA-Z]/.test(b) && /\\[a-zA-Z]+$/.test(s.slice(0, at)) ? ' ' : '') + b;
   return latex
-    .replace(/\\vec\s*\{\s*\\(?:mathbf|boldsymbol|bm)\s*\{\s*(\\?[a-zA-Z]+)\s*\}\s*\}/g, '$1')
-    .replace(/\\vec\s*\{\s*(\\?[a-zA-Z]+)\s*\}/g, '$1')
-    .replace(/(?<!\\hat\{)\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z]|\\[a-zA-Z]+)\s*\}/g, (m, b: string) => (b.length === 1 || GREEK.has(b.slice(1)) ? b : m));
+    .replace(/\\vec\s*\{\s*\\(?:mathbf|boldsymbol|bm)\s*\{\s*(\\?[a-zA-Z]+)\s*\}\s*\}/g, (_, b: string, at: number, s: string) => name(b, at, s))
+    .replace(/\\vec\s*\{\s*(\\?[a-zA-Z]+)\s*\}/g, (_, b: string, at: number, s: string) => name(b, at, s))
+    .replace(/(?<!\\hat\{)\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z]|\\[a-zA-Z]+)\s*\}/g, (m, b: string, at: number, s: string) => (b.length === 1 || GREEK.has(b.slice(1)) ? name(b, at, s) : m));
 }
 
 /** The line with every name in `vectors` (as the compiler names them: a, F_1, alpha) written as a
