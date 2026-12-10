@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type Complex from 'complex.js';
-import { useStore, type Settings } from '../store';
+import type { Settings } from '../store';
+import { useTheme } from '../../../shared/theme';
 import { SCENE } from '../theme';
 import { SEQUENTIAL_LUT, sequentialIndex } from '../modes';
 import { View2DCanvas, drawArrow } from './View2D';
@@ -26,7 +27,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
   probe: { x: number; y: number } | null;
   onProbe: (p: Probe2D | null) => void;
 }) {
-  const theme = useStore((s) => s.theme);
+  const theme = useTheme((s) => s.theme);
   const lut = SEQUENTIAL_LUT[theme];
 
   const sampled = useSampledCurves(curves);

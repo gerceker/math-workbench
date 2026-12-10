@@ -6,6 +6,7 @@ import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type Complex from 'complex.js';
 import { useStore, type Settings } from '../store';
+import { useTheme } from '../../../shared/theme';
 import { MODES, divergingCss, sequentialCss, type Mode } from '../modes';
 import { SCENE, type ScenePalette } from '../theme';
 import { buildSurface } from '../graph/buildSurface';
@@ -102,7 +103,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
   // The Curves switch of the 2D modes: off hides the curves (and in z → w their images).
   const curves = mode.kind !== 'curve' && settings.curvesOff[modeKey] ? NO_CURVES : allCurves;
   const resetView = useStore((s) => s.resetView);
-  const theme = useStore((s) => s.theme);
+  const theme = useTheme((s) => s.theme);
   const pal = SCENE[theme];
   const [probe, setProbe] = useState<Probe | null>(null);
   const zoom = useDomainZoom();

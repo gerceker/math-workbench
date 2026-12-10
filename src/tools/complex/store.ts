@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ModeKey } from './modes';
-import type { ThemeKey } from './theme';
 import { curveNameSequence, definedNames } from './math/compile';
 
 // tMin/tMax: a curve's own parameter interval; null or absent = the default (settings.tMin/tMax).
@@ -47,7 +46,6 @@ type State = {
   rows: Row[];
   settings: Settings;
   mode: ModeKey;
-  theme: ThemeKey;
   focusId: string | null;
   viewNonce: number; // bump to reset the camera
   drawing: boolean; // Plane and z → w modes: dragging on the z plane draws a curve (not saved)
@@ -65,7 +63,6 @@ type State = {
   /** Adds a line at the end of the list (before the blank one), without moving the focus. */
   addLine: (latex: string) => void;
   setMode: (m: ModeKey) => void;
-  toggleTheme: () => void;
   setFocus: (id: string | null) => void;
   resetView: () => void;
   clearAll: () => void;
@@ -93,7 +90,6 @@ export const useStore = create<State>()(
       rows: withTrailing([row('a=2i+3'), row('w=az^2')]),
       settings: DEFAULT_SETTINGS,
       mode: 'modarg',
-      theme: 'light',
       focusId: null,
       viewNonce: 0,
       drawing: false,
@@ -137,7 +133,6 @@ export const useStore = create<State>()(
       addLine: (latex) =>
         set((s) => ({ rows: withTrailing([...s.rows.filter((r, i) => i < s.rows.length - 1 || r.latex.trim()), row(latex)]) })),
       setMode: (mode) => set({ mode }),
-      toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
       setFocus: (focusId) => set({ focusId }),
       // Home: default camera and default domain.
       resetView: () =>
@@ -161,7 +156,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'complex-grapher',
-      partialize: (s) => ({ rows: s.rows, settings: s.settings, mode: s.mode, theme: s.theme }),
+      partialize: (s) => ({ rows: s.rows, settings: s.settings, mode: s.mode }),
       merge: (persisted, current) => {
         const p = persisted as Partial<State>;
         // Probes dropped on the plane by an earlier version were kept in the settings: now they are lines.

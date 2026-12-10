@@ -2,13 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Complex Grapher</title>
+    <title>Math Workbench</title>
+    <meta name="description" content="Math Workbench: graphers and calculators in the browser, starting with a complex function grapher." />
     <script>
-      // Apply the saved theme before first paint (light is the default).
+      // Apply the saved theme before first paint (light is the default; see src/shared/theme.ts).
       try {
-        var t = JSON.parse(localStorage.getItem('complex-grapher')).state.theme;
+        var t = (JSON.parse(localStorage.getItem('math-workbench:theme')) || JSON.parse(localStorage.getItem('complex-grapher')) || {}).state.theme;
         if (t) document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>

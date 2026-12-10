@@ -1,6 +1,8 @@
 // Colours for things drawn outside CSS (three.js scene, 2D canvas).
 // The rest of the UI is themed with CSS variables in styles.css ([data-theme]).
-export type ThemeKey = 'light' | 'dark';
+import type { ThemeKey } from '../../shared/theme';
+
+export type { ThemeKey };
 
 export type ScenePalette = {
   bg: string;

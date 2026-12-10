@@ -1,0 +1,15 @@
+/* Shared page chrome: the Math Workbench mark and the theme button. */
+.wb-logo {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none;
+  background: var(--accent); color: var(--on-accent);
+  font-family: 'Times New Roman', serif; font-style: italic; font-size: 21px; font-weight: bold; line-height: 1;
+}
+.wb-logo-link { display: flex; border-radius: 8px; text-decoration: none; }
+.wb-logo-link:hover .wb-logo { filter: brightness(1.06); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wb-logo-link:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+.theme-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+  display: grid; place-items: center; cursor: pointer; color: var(--muted);
+}
+.theme-btn:hover { color: var(--text); border-color: var(--line-strong); }

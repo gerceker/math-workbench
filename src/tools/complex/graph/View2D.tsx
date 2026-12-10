@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, type Settings } from '../store';
+import { useTheme } from '../../../shared/theme';
 import { SCENE, type ScenePalette } from '../theme';
 import { fmtNum } from '../math/format';
 
@@ -65,7 +66,7 @@ export function View2DCanvas({ settings, drawUnder, drawOver, marker, onHover, d
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const theme = useStore((s) => s.theme);
+  const theme = useTheme((s) => s.theme);
   const C = SCENE[theme];
 
   useEffect(() => {

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useStore } from './store';
+import { useTheme, useThemeAttribute } from '../../shared/theme';
 import { compileProgram, type LineResult } from './math/compile';
 import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
@@ -19,10 +20,10 @@ const isDefinition = (latex: string) => latex.includes('=') && !/^\s*[wzy]\s*(=|
 
 export default function App() {
   const rows = useStore((s) => s.rows);
-  const theme = useStore((s) => s.theme);
+  const theme = useTheme((s) => s.theme);
   const defTMin = useStore((s) => s.settings.tMin);
   const defTMax = useStore((s) => s.settings.tMax);
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useThemeAttribute();
 
   // Compile only the non-empty lines, so adding or removing blank lines (Enter, the trailing
   // empty row) changes nothing and triggers no recomputation.

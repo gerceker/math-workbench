@@ -1,11 +1,9 @@
-import { StrictMode, useState } from 'react';
-import { createRoot } from 'react-dom/client';
+// The complex grapher, as a tool of Math Workbench: loaded on its own when its page is opened.
+import { useState } from 'react';
 import * as THREE from 'three';
 import { MathfieldElement } from 'mathlive';
 import 'mathlive/fonts.css';
 import 'mathlive/static.css'; // layout for typeset labels (Functions panel)
-import '@fontsource-variable/space-grotesk';
-import '@fontsource/jetbrains-mono/400.css';
 import './styles.css';
 import App from './App';
 import { ErrorBoundary, RecoveryScreen, Watchdog, startBoot } from './recovery';
@@ -28,10 +26,8 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 // If the last visit froze or crashed while loading, offer to recover before computing anything.
 const crashedLastTime = startBoot();
-// The saved theme right away, so the recovery screen (which comes before App) uses it too.
-try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('complex-grapher') ?? 'null')?.state?.theme ?? 'light'; } catch { /* default */ }
 
-function Root() {
+export default function ComplexGrapher() {
   const [recovering, setRecovering] = useState(crashedLastTime);
   if (recovering) return <RecoveryScreen onContinue={() => setRecovering(false)} />;
   return (
@@ -41,9 +37,3 @@ function Root() {
     </ErrorBoundary>
   );
 }
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>
-);

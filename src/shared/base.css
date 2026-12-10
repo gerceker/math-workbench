@@ -1,0 +1,64 @@
+/* Math Workbench: colours, fonts and page basics shared by the main page and every tool.
+   Light theme by default; [data-theme='dark'] on <html> switches. */
+:root {
+  /* light theme (default) */
+  --bg: #f4f5f8;
+  --panel: #ffffff;
+  --card: #f7f8fb;
+  --card-hi: #ffffff;
+  --line: #e1e4eb;
+  --line-soft: #eaecf1;
+  --line-strong: #c9ced8;
+  --text: #1b1f2a;
+  --muted: #5f6878;
+  --faint: #9aa1af;
+  --accent: #f2b34a;       /* fills */
+  --accent-ink: #b26f00;   /* text and thin strokes on the panel */
+  --accent-soft: rgba(242, 179, 74, 0.2);
+  --on-accent: #1a1407;
+  --danger: #d64545;
+  --danger-soft: rgba(214, 69, 69, 0.1);
+  --overlay: rgba(255, 255, 255, 0.9);
+  --swatch-ring: #c9ced8;
+  --selection: rgba(242, 179, 74, 0.35);
+  --highlight: rgba(0, 0, 0, 0.04);
+  --shadow: 0 1px 2px rgba(20, 24, 36, 0.06);
+  --ui: 'Space Grotesk Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --wheel: conic-gradient(from 90deg, hsl(0 95% 52%), hsl(300 95% 52%), hsl(240 95% 52%),
+    hsl(180 95% 52%), hsl(120 95% 52%), hsl(60 95% 52%), hsl(0 95% 52%));
+}
+
+[data-theme='dark'] {
+  --bg: #0b0e14;
+  --panel: #10141c;
+  --card: #151a24;
+  --card-hi: #1a2030;
+  --line: #222938;
+  --line-soft: #1a202c;
+  --line-strong: #313a4d;
+  --text: #e7eaf2;
+  --muted: #8790a5;
+  --faint: #5a6378;
+  --accent: #f2b34a;
+  --accent-ink: #f2b34a;
+  --accent-soft: rgba(242, 179, 74, 0.14);
+  --on-accent: #1a1407;
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.15);
+  --overlay: var(--overlay);
+  --swatch-ring: #3a4358;
+  --selection: rgba(242, 179, 74, 0.28);
+  --highlight: rgba(255, 255, 255, 0.05);
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font-family: inherit; color: inherit; }
+.mono { font-family: var(--mono); }
+
+.page-loading {
+  height: 100%; display: grid; place-items: center; color: var(--faint); font-size: 14px;
+}
