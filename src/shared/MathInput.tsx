@@ -26,6 +26,9 @@ type Props = {
   /** Words that turn into commands as they are typed (e.g. erf → \\operatorname{erf}), on top of
    *  MathLive's own; null turns one of MathLive's off. Read when the field is created. */
   shortcuts?: Record<string, string | null | { value: string; after: string }>;
+  /** Commands of the tool's own, \\name -> how it is drawn. Each is one symbol in the line (the
+   *  caret steps over it) and stays \\name in the value. Read when the field is created. */
+  macros?: Record<string, string>;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and
@@ -110,6 +113,13 @@ export function MathInput(props: Props) {
       if (d === 'downward') { e.preventDefault(); cb.current.onMoveDown(); }
     });
     host.current!.appendChild(mf);
+    // The tool's own commands (readable only once the field is in the page); then the value again,
+    // so they are read as such.
+    if (cb.current.macros) {
+      const own = Object.fromEntries(Object.entries(cb.current.macros).map(([k, def]) => [k, { def, args: 0, captureSelection: true, expand: false }]));
+      mf.macros = { ...mf.macros, ...own };
+      mf.setValue(cb.current.value, { silenceNotifications: true });
+    }
     mf.menuItems = [];
     // MathLive turns "in" into ∈ (set membership), which also flashes up on the way to typing
     // "int"; nothing here uses sets, so drop it.

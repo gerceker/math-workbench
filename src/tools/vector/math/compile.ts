@@ -182,7 +182,9 @@ function normalize(latex: string) {
     .replace(/\\differentialD\s*/g, 'd')
     // Compute Engine reads arcoth as Arccot; spell it as an inverse so it means artanh(1/x).
     .replace(/\\operatorname\{ar(c?)coth\}/g, '\\coth^{-1}')
-    // î, ĵ are shown with a dotless ı, ȷ under the hat, which Compute Engine can't read: plain i, j.
+    // The unit vectors \ui, \uj, \uk (macros of the tool's lines, see units.ts).
+    .replace(/\\u([ijk])(?![a-zA-Z])/g, '\\hat{\\mathbf{$1}}')
+    // î, ĵ written with a dotless ı, ȷ under the hat, which Compute Engine can't read: plain i, j.
     // (MathLive writes the bold one back as \bm{\imath}.)
     .replace(/\\(?:mathbf|boldsymbol|bm)\{\\([ij])math\}/g, '\\mathbf{$1}')
     .replace(/\\([ij])math(?![a-zA-Z])/g, '$1')

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { UNIT_SHORTCUTS, hatUnits } from './math/units';
+import { UNIT_MACROS, UNIT_SHORTCUTS, hatUnits } from './math/units';
 import { flushSync } from 'react-dom';
 import { useStore, type Row } from './store';
 import { prettyName, type LineResult } from './math/compile';
@@ -118,6 +118,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           value={row.latex}
           focused={focused}
           shortcuts={SHORTCUTS}
+          macros={UNIT_MACROS}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
           onBlur={() => {

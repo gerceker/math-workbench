@@ -1,7 +1,7 @@
 // The Functions panel of the vector field tool: only what its compiler understands (compile.ts).
 
 import { call, item, op, type CatalogGroup } from '../../../shared/catalog';
-import { HAT } from './units';
+import { HAT, HAT_SHOWN } from './units';
 
 export const CATALOG: CatalogGroup[] = [
   {
@@ -9,11 +9,11 @@ export const CATALOG: CatalogGroup[] = [
     items: [
       item('\\left(\\square,\\square\\right)', '\\left(#0,#?\\right)', '2D field (u, v), or a curve (x(t), y(t))'),
       item('\\left(\\square,\\square,\\square\\right)', '\\left(#0,#?,#?\\right)', '3D field (u, v, w), or a curve (x(t), y(t), z(t))'),
-      item(`\\square${HAT('i')}+\\square${HAT('j')}`, `#0${HAT('i')}+#?${HAT('j')}`, '2D field u î + v ĵ'),
-      item(`\\square${HAT('i')}+\\square${HAT('j')}+\\square${HAT('k')}`, `#0${HAT('i')}+#?${HAT('j')}+#?${HAT('k')}`, '3D field u î + v ĵ + w k̂'),
-      item(HAT('i'), HAT('i'), 'unit vector î, along x'),
-      item(HAT('j'), HAT('j'), 'unit vector ĵ, along y'),
-      item(HAT('k'), HAT('k'), 'unit vector k̂, along z'),
+      item(`\\square${HAT_SHOWN('i')}+\\square${HAT_SHOWN('j')}`, `#0${HAT('i')}+#?${HAT('j')}`, '2D field u î + v ĵ'),
+      item(`\\square${HAT_SHOWN('i')}+\\square${HAT_SHOWN('j')}+\\square${HAT_SHOWN('k')}`, `#0${HAT('i')}+#?${HAT('j')}+#?${HAT('k')}`, '3D field u î + v ĵ + w k̂'),
+      item(HAT_SHOWN('i'), HAT('i'), 'unit vector î, along x'),
+      item(HAT_SHOWN('j'), HAT('j'), 'unit vector ĵ, along y'),
+      item(HAT_SHOWN('k'), HAT('k'), 'unit vector k̂, along z'),
     ],
   },
   {

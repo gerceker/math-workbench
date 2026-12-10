@@ -1,10 +1,20 @@
-// The unit vectors i, j, k are written bold with a hat, î ĵ k̂, so they stand apart from variables:
-// \hat{\mathbf{\imath}}, with a dotless ı and ȷ so the hat sits where the dot would be (the compiler
-// reads them as i, j). Typing does most of it (the shortcuts below); hatUnits tidies up a line when
-// it is left.
+// The unit vectors i, j, k are written bold with a hat, î ĵ k̂, so they stand apart from variables.
+// In a line each is one symbol of its own, \ui, \uj, \uk (MathLive macros, UNIT_MACROS): drawn with a
+// dotless ı and ȷ so the hat sits where the dot would be, and k̂'s hat moved over the k (centred on
+// its box it looks off to the right). The compiler reads them as i, j, k. Typing does most of it
+// (the shortcuts below); hatUnits tidies up a line when it is left.
 
-/** The LaTeX of the unit vector î, ĵ or k̂. */
-export const HAT = (c: string) => (c === 'k' ? '\\hat{\\mathbf{k}}' : `\\hat{\\mathbf{\\${c}math}}`);
+/** How \ui, \uj, \uk are drawn. */
+export const UNIT_MACROS: Record<string, string> = {
+  ui: '\\hat{\\mathbf{\\imath}}',
+  uj: '\\hat{\\mathbf{\\jmath}}',
+  uk: '\\hat{\\mathbf{k}\\mkern-6mu}\\mkern6mu',
+};
+
+/** The unit vector î, ĵ or k̂ in a line. */
+export const HAT = (c: string) => `\\u${c}`;
+/** The same, written out: for places without the macros (Functions panel labels). */
+export const HAT_SHOWN = (c: string) => UNIT_MACROS[`u${c}`];
 
 /** Typed i, j, k become î, ĵ, k̂: alone after a number, an operator, a bracket or at the start, and
  *  straight after x, y, z, t and the letters for which letter + i/j/k starts no word MathLive or the
@@ -21,7 +31,7 @@ for (const c of 'ijk') {
 const VERBATIM = new Set(['\\operatorname', '\\operatorname*', '\\mathrm', '\\text', '\\textrm', '\\begin', '\\end']);
 
 /** Every i, j, k in a line written as î ĵ k̂ (HAT): plain letters, \hat i, \vec i, \mathbf i, and
- *  \hat{\mathbf{i}} as earlier versions wrote it.
+ *  \hat{\mathbf{i}}, \hat{\mathbf{\imath}} as earlier versions wrote them.
  *  Names and text (\operatorname{sign}), subscripts (F_i) and powers are left alone. */
 export function hatUnits(latex: string): string {
   // A unit vector already found is held as MARK + I/J/K, so the scan below doesn't see a bare letter.
@@ -29,6 +39,7 @@ export function hatUnits(latex: string): string {
   const held = (_: string, c: string) => MARK + c.toUpperCase();
   // The canonical form and the other ways of writing a unit vector, out of the way first.
   const s = latex
+    .replace(/\\u([ijk])(?![a-zA-Z])\s?/g, held)
     .replace(/\\hat\{\\(?:mathbf|boldsymbol|bm)\{\\([ij])math\}\}/g, held)
     .replace(/\\hat\{\\mathbf\{([ijk])\}\}/g, held)
     .replace(/\\(?:hat|vec|mathbf|boldsymbol|bm)\s*\{\s*(?:\\mathbf\{|\\boldsymbol\{)?([ijk])\}?\s*\}/g, held)
@@ -55,5 +66,6 @@ export function hatUnits(latex: string): string {
     if (VERBATIM.has(tok) || tok === '_' || tok === '^') copyArg();
     else if (/^[ijk]$/.test(tok)) out = out.slice(0, -1) + MARK + tok.toUpperCase();
   }
-  return out.replace(new RegExp(`${MARK}([IJK])`, 'g'), (_, c: string) => HAT(c.toLowerCase()));
+  // A letter right after \ui would make it another command (\uix): keep them apart with a space.
+  return out.replace(new RegExp(`${MARK}([IJK])([a-zA-Z])?`, 'g'), (_, c: string, after?: string) => HAT(c.toLowerCase()) + (after ? ` ${after}` : ''));
 }
