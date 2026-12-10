@@ -1,0 +1,16 @@
+/* A line's math field (see MathInput.tsx). */
+.math-host { width: 100%; }
+math-field {
+  display: block; width: 100%; background: transparent; border: none; outline: none; color: var(--text);
+  font-size: 21px; padding: 2px 0;
+  --caret-color: var(--accent-ink);
+  --selection-background-color: var(--selection);
+  --selection-color: var(--text);
+  --contains-highlight-background-color: var(--highlight);
+  --smart-fence-color: var(--faint);
+  --placeholder-color: var(--faint);
+  --primary-color: var(--accent);
+}
+math-field:focus-within { outline: none; }
+math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
+math-field::part(content) { padding: 0; }

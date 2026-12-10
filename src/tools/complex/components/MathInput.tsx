@@ -1,18 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { MathfieldElement } from 'mathlive';
+import type { ComponentProps } from 'react';
+import { MathInput as SharedMathInput } from '../../../shared/MathInput';
 
-type Props = {
-  id: string;
-  value: string;
-  focused: boolean;
-  onChange: (latex: string) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  onEnter: () => void;
-  onBackspaceEmpty: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-};
+// The math input moved to src/shared/MathInput.tsx (shared by every tool). The complex grapher adds
+// its own word shortcuts.
+export { insertInto, lastFocusedRow } from '../../../shared/MathInput';
 
 // Typing these words turns them into operators instead of a product of letters.
 const EXTRA_SHORTCUTS = {
@@ -34,120 +25,6 @@ const EXTRA_SHORTCUTS = {
   curl: '\\operatorname{curl}',
 };
 
-// What each physical key types on a US keyboard, [plain, shift]: MathLive reads keys by
-// position on such a layout (see the keydown handler).
-const US_KEYS: Record<string, [string, string]> = {
-  Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'],
-  Backslash: ['\\', '|'], IntlBackslash: ['\\', '|'], Semicolon: [';', ':'], Quote: ["'", '"'],
-  Backquote: ['`', '~'], Comma: [',', '<'], Period: ['.', '>'], Slash: ['/', '?'],
-};
-'1!2@3#4$5%6^7&8*9(0)'.match(/../g)!.forEach((p) => (US_KEYS['Digit' + p[0]] = [p[0], p[1]]));
-for (const c of 'abcdefghijklmnopqrstuvwxyz') US_KEYS['Key' + c.toUpperCase()] = [c, c.toUpperCase()];
-const usChar = (e: KeyboardEvent) => US_KEYS[e.code]?.[e.shiftKey ? 1 : 0];
-
-// Every mounted field by row id, plus the row that last had focus: the Functions panel
-// inserts into it even though clicking the panel moves focus away from the field.
-const fields = new Map<string, MathfieldElement>();
-let lastFocused: string | null = null;
-export const lastFocusedRow = () => lastFocused;
-
-/** Insert LaTeX (with #0 / #? slots) at the caret of a row's field and focus it. */
-export function insertInto(id: string, latex: string) {
-  const mf = fields.get(id);
-  if (!mf) return false;
-  // Focus first (the keyboard sink takes focus at once; focus() alone is deferred).
-  mf.shadowRoot?.querySelector<HTMLElement>('[part="keyboard-sink"]')?.focus();
-  mf.focus();
-  mf.insert(latex, { format: 'latex', selectionMode: 'placeholder', focus: true, scrollIntoView: true });
-  return true;
-}
-
-const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-
-export function MathInput(props: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const mfRef = useRef<MathfieldElement | null>(null);
-  const cb = useRef(props);
-  cb.current = props;
-
-  useEffect(() => {
-    const mf = new MathfieldElement();
-    // Phones and tablets: MathLive's math keyboard (instead of the system one) when a line is
-    // tapped; with a mouse, the physical keyboard only.
-    mf.mathVirtualKeyboardPolicy = COARSE ? 'auto' : 'manual';
-    mf.smartFence = true;
-    mf.value = cb.current.value;
-    mf.addEventListener('input', () => cb.current.onChange(mf.value));
-    mf.addEventListener('focus', () => { lastFocused = cb.current.id; cb.current.onFocus(); });
-    mf.addEventListener('blur', () => cb.current.onBlur());
-    mf.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          e.stopPropagation();
-          cb.current.onEnter();
-        } else if (e.key === 'Backspace' && mf.value === '') {
-          e.preventDefault();
-          e.stopPropagation();
-          cb.current.onBackspaceEmpty();
-        } else if (e.key.length === 1 && !/[\p{L}\p{N}]/u.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && usChar(e) !== undefined && usChar(e) !== e.key) {
-          // MathLive picks its key bindings by the physical key (e.code) on a US-like layout it
-          // guesses, and has no Turkish layout: there the "." key sits where US "/" is, so it
-          // turned into a fraction. Where the key typed something else than on a US keyboard,
-          // pass on the character actually typed ("/" from Shift+7 still makes a fraction).
-          // Only symbols: MathLive reads letters and digits from e.key already, and re-sending them
-          // would break its word shortcuts (the Turkish "i" key is not where US "i" is, so "sin"
-          // came out as s·i·n). Keys that match a US keyboard go the usual way too.
-          e.preventDefault();
-          e.stopPropagation();
-          mf.executeCommand(['typedText', e.key, { simulateKeystroke: true }]);
-        }
-      },
-      { capture: true }
-    );
-    mf.addEventListener('move-out', (e) => {
-      const d = (e as CustomEvent<{ direction: string }>).detail.direction;
-      if (d === 'upward') { e.preventDefault(); cb.current.onMoveUp(); }
-      if (d === 'downward') { e.preventDefault(); cb.current.onMoveDown(); }
-    });
-    host.current!.appendChild(mf);
-    mf.menuItems = [];
-    // MathLive turns "in" into ∈ (set membership), which also flashes up on the way to typing
-    // "int"; nothing here uses sets, so drop it.
-    const shortcuts: Record<string, unknown> = { ...mf.inlineShortcuts, ...EXTRA_SHORTCUTS };
-    delete shortcuts.in;
-    mf.inlineShortcuts = shortcuts as typeof mf.inlineShortcuts;
-    mfRef.current = mf;
-    const id = cb.current.id;
-    fields.set(id, mf);
-    return () => {
-      if (fields.get(id) === mf) fields.delete(id);
-      mf.remove();
-      mfRef.current = null;
-    };
-  }, []);
-
-  // External changes (e.g. slider drags) flow back into the field.
-  useEffect(() => {
-    const mf = mfRef.current;
-    if (mf && mf.value !== props.value) mf.setValue(props.value, { silenceNotifications: true });
-  }, [props.value]);
-
-  // A freshly created mathfield ignores focus() until MathLive has finished setting it up,
-  // so keep trying for a few frames; otherwise keys typed right after Enter land in the old line.
-  useEffect(() => {
-    if (!props.focused) return;
-    let frame = 0, tries = 0;
-    const attempt = () => {
-      const mf = mfRef.current;
-      if (!mf) return;
-      if (!mf.hasFocus()) mf.focus();
-      if (!mf.hasFocus() && ++tries < 60) frame = requestAnimationFrame(attempt);
-    };
-    attempt();
-    return () => cancelAnimationFrame(frame);
-  }, [props.focused]);
-
-  return <div className="math-host" ref={host} />;
+export function MathInput(props: Omit<ComponentProps<typeof SharedMathInput>, 'shortcuts'>) {
+  return <SharedMathInput {...props} shortcuts={EXTRA_SHORTCUTS} />;
 }

@@ -110,21 +110,6 @@
 }
 
 .card-body { flex: 1; min-width: 0; padding: 10px 34px 10px 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 54px; }
-.math-host { width: 100%; }
-math-field {
-  display: block; width: 100%; background: transparent; border: none; outline: none; color: var(--text);
-  font-size: 21px; padding: 2px 0;
-  --caret-color: var(--accent-ink);
-  --selection-background-color: var(--selection);
-  --selection-color: var(--text);
-  --contains-highlight-background-color: var(--highlight);
-  --smart-fence-color: var(--faint);
-  --placeholder-color: var(--faint);
-  --primary-color: var(--accent);
-}
-math-field:focus-within { outline: none; }
-math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
-math-field::part(content) { padding: 0; }
 
 .readout {
   align-self: flex-start; font-family: var(--mono); font-size: 12.5px; color: var(--accent-ink);
