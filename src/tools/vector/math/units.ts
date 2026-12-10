@@ -4,12 +4,14 @@
 const HAT = (c: string) => `\\hat{\\mathbf{${c}}}`;
 
 /** Typed i, j, k become î, ĵ, k̂: alone after a number, an operator, a bracket or at the start, and
- *  straight after x, y or z (x i is x times i). Not after other letters, so sin, min and pi still
- *  type as words; those are caught by hatUnits when the line is left. */
+ *  straight after x, y, z, t and the letters for which letter + i/j/k starts no word MathLive or the
+ *  compiler knows (x i is x times i). Not after s, p, m, … so sin, pi and min still type as words;
+ *  those are caught by hatUnits when the line is left. (t i gives up MathLive's "times" for ×;
+ *  \times still types it.) */
 export const UNIT_SHORTCUTS: Record<string, { value: string; after: string } | string> = {};
 for (const c of 'ijk') {
   UNIT_SHORTCUTS[c] = { value: HAT(c), after: 'nothing|digit|binop|relop|punct|openfence|closefence|space|frac|surd' };
-  for (const v of 'xyz') UNIT_SHORTCUTS[v + c] = v + HAT(c);
+  for (const v of 'xyztabcgoquw') UNIT_SHORTCUTS[v + c] = v + HAT(c);
 }
 
 /** Commands whose braced argument is a name or text, not maths: left as it is. */
