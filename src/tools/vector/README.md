@@ -42,6 +42,10 @@ vector: its card shows its value and length, and it is drawn as one arrow from t
 name (`F = a`) it is a field: the same arrow everywhere. Two vectors can't be multiplied yet (no dot or cross
 product).
 
+A name that holds a vector, a field or a curve is written bold with an arrow, **a⃗** (`\vec{\mathbf{a}}`),
+wherever it appears; other names stay plain. Other lines update at once, the line being edited when you
+leave it. If a name stops being a vector (`a = 3`), the arrow comes off again.
+
 ### Curves
 
 A vector in t is a parametric curve, as in the complex grapher (also built from vectors: `r = a + t b` is a
@@ -96,6 +100,7 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `store.ts` | Lines and settings, saved under `math-workbench:vector` |
 | `App.tsx` | Compiles the lines, the top bar (2D / 3D) and the page |
 | `Sidebar.tsx` | The expression list: lines, sliders, curve intervals, Define buttons, the Functions panel, the how-to |
+| `math/decorate.ts` | Writes the names that hold vectors as bold with an arrow |
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |

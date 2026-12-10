@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useStore } from './store';
+import { decorateVectors } from './math/decorate';
 import { compileProgram, type CurveFn, type FieldFn, type LineResult } from './math/compile';
 import { useTheme } from '../../shared/theme';
 import { CURVE_COLORS } from '../../shared/palette';
@@ -26,6 +27,19 @@ export default function App() {
   // Compile only when the text of the lines changes (not on focus or hide).
   const key = rows.map((r) => r.latex).join('\u0000');
   const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000')), [key]);
+
+  // Names that hold vectors are written bold with an arrow (and others plain) in every line but the
+  // one being edited; that one when it is left.
+  const focusId = useStore((s) => s.focusId);
+  useEffect(() => {
+    const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve' ? [r.name] : [])));
+    const { rows, setLatex } = useStore.getState();
+    for (const r of rows) {
+      if (r.id === focusId) continue;
+      const d = decorateVectors(r.latex, names);
+      if (d !== r.latex) setLatex(r.id, d);
+    }
+  }, [results, focusId]);
 
   const palette = CURVE_COLORS[theme];
   const colorOf: Record<string, string> = {};

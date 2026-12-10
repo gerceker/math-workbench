@@ -214,6 +214,8 @@ function normalize(latex: string) {
     .replace(/\\differentialD\s*/g, 'd')
     // Compute Engine reads arcoth as Arccot; spell it as an inverse so it means artanh(1/x).
     .replace(/\\operatorname\{ar(c?)coth\}/g, '\\coth^{-1}')
+    // A vector's name, written \vec{\mathbf{a}} (decorate.ts): Compute Engine reads \vec{a}.
+    .replace(/\\vec\s*\{\s*\\(?:mathbf|boldsymbol|bm)\s*\{([^{}]*)\}\s*\}/g, '\\vec{$1}')
     // The unit vectors \ui, \uj, \uk (macros of the tool's lines, see units.ts).
     .replace(/\\u([ijk])(?![a-zA-Z])/g, '\\hat{\\mathbf{$1}}')
     // î, ĵ written with a dotless ı, ȷ under the hat, which Compute Engine can't read: plain i, j.
