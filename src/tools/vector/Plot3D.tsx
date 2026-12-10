@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useStore } from './store';
@@ -12,8 +12,23 @@ import { fmtNum } from '../../shared/format';
 import type { FieldItem } from './App';
 import { prettyName } from './math/compile';
 
-// The 3D view: arrows on a lattice filling the box [−R, R]³ (a 2D field: on the plane z = 0),
-// coloured by |F| when one field is shown, else each field in its own colour.
+// The 3D view: arrows on a lattice filling a box (a 2D field: on the plane z = 0), coloured by |F|
+// when one field is shown, else each field in its own colour. The box is a window onto space: it
+// always has the same size in the scene, [−S, S]³, and shows centre ± R of the field. Zooming changes
+// R and dragging moves the centre, so the field outside comes into view; the camera only orbits.
+
+/** Half-width of the box in scene units. */
+const S = 3;
+
+/** Keep the box's half-width in a range the numbers can handle. */
+export const clamp3d = (r: number) => Math.min(1e6, Math.max(1e-4, r));
+
+/** A coordinate rounded to about a hundredth of the box (so dragging doesn't print 13.4451). */
+function roundTo(v: number, R: number) {
+  const step = Math.pow(10, Math.floor(Math.log10(R)) - 2);
+  const r = Math.round(v / step) * step;
+  return fmtNum(Math.abs(r) < step / 2 ? 0 : +r.toPrecision(8));
+}
 
 /** An arrow of length 1 along +y, tail at the origin: a shaft and a cone. */
 function arrowGeometry() {
@@ -31,7 +46,11 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
   const theme = useTheme((s) => s.theme);
   const C = SCENE[theme];
   const R = settings.range3d;
+  const [cx, cy, cz] = settings.center3d;
+  const k = R / S; // world units per scene unit
   const n = settings.density3d;
+  // The plane z = 0, for 2D fields, in scene units (null when it is outside the box).
+  const z0 = Math.abs(cz) <= R ? -cz / k : null;
   const single = fields.length === 1;
   const flow = settings.style3d === 'flow';
   const geometry = useMemo(arrowGeometry, []);
@@ -39,18 +58,18 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
 
   // Samples of every field on the lattice, and a colour scale for |F| (95th percentile).
   const samples = useMemo(() => {
-    const cell = (2 * R) / n;
+    const cell = (2 * S) / n; // in scene units
     const out = fields.map((f) => {
-      const layers = f.dim === 3 ? n : 1;
+      const layers = f.dim === 3 ? n : z0 === null ? 0 : 1;
       const pts: number[] = [], vec: number[] = [];
       const t: [number, number, number] = [0, 0, 0];
-      for (let k = 0; k < layers; k++) {
-        const z = f.dim === 3 ? -R + (k + 0.5) * cell : 0;
+      for (let l = 0; l < layers; l++) {
+        const z = f.dim === 3 ? -S + (l + 0.5) * cell : z0!;
         for (let j = 0; j < n; j++) {
           for (let i = 0; i < n; i++) {
-            const x = -R + (i + 0.5) * cell, y = -R + (j + 0.5) * cell;
+            const x = -S + (i + 0.5) * cell, y = -S + (j + 0.5) * cell;
             let ok = false;
-            try { ok = f.fn(x, y, z, t); } catch { ok = false; }
+            try { ok = f.fn(cx + x * k, cy + y * k, f.dim === 3 ? cz + z * k : 0, t); } catch { ok = false; }
             if (!ok) continue;
             pts.push(x, y, z);
             vec.push(t[0], t[1], f.dim === 3 ? t[2] : 0);
@@ -67,39 +86,44 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
     const mag = Math.pow(10, Math.floor(Math.log10(H))), q = H / mag;
     H = (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * mag;
     return { out, H, cell };
-  }, [fields, R, n]);
+  }, [fields, R, cx, cy, cz, n]); // eslint-disable-line
 
+  // Axis names at the ends of the axes that pass through the box; the box's bounds at its corners.
   const labels = useMemo<LabelItem[]>(() => {
-    const e = R * 1.13;
-    return [
-      { p: [e, 0, 0], text: 'x', cls: 'axis-name' },
-      { p: [0, e, 0], text: 'y', cls: 'axis-name' },
-      { p: [0, 0, e], text: 'z', cls: 'axis-name' },
-      { p: [R, -R * 1.08, -R], text: fmtNum(R), cls: 'tick' },
-      { p: [-R, -R * 1.08, -R], text: fmtNum(-R), cls: 'tick' },
-      { p: [R * 1.08, R, -R], text: fmtNum(R), cls: 'tick' },
-      { p: [R * 1.08, -R, -R], text: fmtNum(-R), cls: 'tick' },
-      { p: [-R * 1.08, -R * 1.08, R], text: fmtNum(R), cls: 'tick' },
-    ];
-  }, [R]);
+    const e = S * 1.13;
+    const ax = -cx / k, ay = -cy / k, az = -cz / k; // the origin, in scene units
+    const inside = (a: number, b: number) => Math.abs(a) <= S && Math.abs(b) <= S;
+    const items: LabelItem[] = [];
+    if (inside(ay, az)) items.push({ p: [e, ay, az], text: 'x', cls: 'axis-name' });
+    if (inside(ax, az)) items.push({ p: [ax, e, az], text: 'y', cls: 'axis-name' });
+    if (inside(ax, ay)) items.push({ p: [ax, ay, e], text: 'z', cls: 'axis-name' });
+    items.push(
+      { p: [S, -S * 1.08, -S], text: roundTo(cx + R, R), cls: 'tick' },
+      { p: [-S, -S * 1.08, -S], text: roundTo(cx - R, R), cls: 'tick' },
+      { p: [S * 1.08, S, -S], text: roundTo(cy + R, R), cls: 'tick' },
+      { p: [S * 1.08, -S, -S], text: roundTo(cy - R, R), cls: 'tick' },
+      { p: [-S * 1.08, -S * 1.08, S], text: roundTo(cz + R, R), cls: 'tick' },
+    );
+    return items;
+  }, [R, cx, cy, cz, k]);
 
   return (
     <div className="vf-plot vf-plot3d">
       <Canvas
         className="vf-canvas3d"
         dpr={[1, 2]}
-        camera={{ position: [R * 2.4, -R * 2.9, R * 2.0], fov: 38, near: 0.01, far: 1000, up: [0, 0, 1] }}
+        camera={{ position: [S * 2.4, -S * 2.9, S * 2.0], fov: 38, near: 0.01, far: 1000, up: [0, 0, 1] }}
         onContextMenu={(e) => e.preventDefault()}
       >
         <color attach="background" args={[C.bg]} />
         <ambientLight intensity={0.85} />
         <directionalLight position={[4, -6, 9]} intensity={1.7} />
         <directionalLight position={[-6, 5, -3]} intensity={0.45} />
-        <Frame R={R} color={C.frame} axis={C.axis} grid={C.gridMajor} />
+        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} />
         {flow
-          ? fields[0] && (
+          ? fields[0] && (fields[0].dim === 3 || z0 !== null) && (
             <Flow3D
-              key={fields[0].key} field={fields[0]} R={R} density={n} H={samples.H}
+              key={fields[0].key} field={fields[0]} center={[cx, cy, cz]} k={k} z0={z0} density={n} H={samples.H}
               color={single ? null : fields[0].color} lut={SEQUENTIAL_LUT[theme]}
             />
           )
@@ -110,7 +134,8 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
             />
           ))}
         <Labels items={labels} />
-        <OrbitControls makeDefault enableDamping dampingFactor={0.12} zoomToCursor minDistance={R * 0.3} maxDistance={R * 20} />
+        <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
+        <WindowControls />
       </Canvas>
 
       <div className="vf-legend">
@@ -126,33 +151,40 @@ export function Plot3D({ fields }: { fields: FieldItem[] }) {
             {flow && <span className="vf-legend-note">flow of {prettyName(fields[0].name)}</span>}
           </div>
         )}
-        {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0</div>}
+        {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
         {!fields.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
-      <div className="vf-probe idle">box [−{fmtNum(R)}, {fmtNum(R)}]³ · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
+      <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>
   );
 }
 
-/** The box's edges, the axes through the origin and a grid on the floor. */
-function Frame({ R, color, axis, grid }: { R: number; color: string; axis: string; grid: string }) {
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * R, 2 * R, 2 * R)), [R]);
+/** The box's edges, the parts of the axes inside it and a grid on the floor (scene units). */
+function Frame({ origin, color, axis, grid }: { origin: [number, number, number]; color: string; axis: string; grid: string }) {
+  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)), []);
+  const [ox, oy, oz] = origin;
   const axes = useMemo(() => {
+    const p: number[] = [];
+    const inside = (a: number, b: number) => Math.abs(a) <= S && Math.abs(b) <= S;
+    if (inside(oy, oz)) p.push(-S, oy, oz, S, oy, oz);
+    if (inside(ox, oz)) p.push(ox, -S, oz, ox, S, oz);
+    if (inside(ox, oy)) p.push(ox, oy, -S, ox, oy, S);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-R, 0, 0, R, 0, 0, 0, -R, 0, 0, R, 0, 0, 0, -R, 0, 0, R], 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
-  }, [R]);
+  }, [ox, oy, oz]);
   const floor = useMemo(() => {
     const p: number[] = [];
-    const k = 8;
-    for (let i = 0; i <= k; i++) {
-      const t = -R + (2 * R * i) / k;
-      p.push(t, -R, -R, t, R, -R, -R, t, -R, R, t, -R);
+    const n = 8;
+    for (let i = 0; i <= n; i++) {
+      const t = -S + (2 * S * i) / n;
+      p.push(t, -S, -S, t, S, -S, -S, t, -S, S, t, -S);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
-  }, [R]);
+  }, []);
+  useEffect(() => () => axes.dispose(), [axes]);
   return (
     <group>
       <lineSegments geometry={floor}><lineBasicMaterial color={grid} /></lineSegments>
@@ -160,6 +192,88 @@ function Frame({ R, color, axis, grid }: { R: number; color: string; axis: strin
       <lineSegments geometry={axes}><lineBasicMaterial color={axis} /></lineSegments>
     </group>
   );
+}
+
+/** Zoom and pan the window onto space: the wheel (or a pinch) changes the box's half-width, a right
+ *  drag, Shift + drag or two fingers move its centre in the plane of the screen. Left drag orbits
+ *  (OrbitControls, with its own zoom and pan turned off). */
+function WindowControls() {
+  const camera = useThree((s) => s.camera);
+  const el = useThree((s) => s.gl.domElement);
+  useEffect(() => {
+    const store = useStore;
+    const zoomBy = (f: number) => {
+      const s = store.getState().settings;
+      store.getState().setSettings({ range3d: clamp3d(s.range3d * f) });
+    };
+    // Move the centre so the field follows the pointer by (dx, dy) pixels.
+    const panBy = (dx: number, dy: number) => {
+      const s = store.getState().settings;
+      const cam = camera as THREE.PerspectiveCamera;
+      const dist = cam.position.length();
+      const perPx = (2 * dist * Math.tan(((cam.fov / 2) * Math.PI) / 180)) / el.clientHeight; // scene units per pixel
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      const d = right.multiplyScalar(-dx * perPx).addScaledVector(up, dy * perPx).multiplyScalar(s.range3d / S);
+      const [x, y, z] = s.center3d;
+      store.getState().setSettings({ center3d: [x + d.x, y + d.y, z + d.z] });
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomBy(Math.exp(Math.max(-1, Math.min(1, dy * 0.0015))));
+    };
+    const pointers = new Map<number, { x: number; y: number }>();
+    let mouse: { x: number; y: number } | null = null;
+    let pinch: { d: number; x: number; y: number } | null = null;
+    const twoFinger = () => {
+      const [a, b] = [...pointers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        pinch = pointers.size === 2 ? twoFinger() : null;
+      } else if (e.button === 2 || (e.button === 0 && (e.shiftKey || e.ctrlKey || e.metaKey))) {
+        mouse = { x: e.clientX, y: e.clientY };
+        el.setPointerCapture(e.pointerId);
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch && pointers.size === 2) {
+          const now = twoFinger();
+          if (now.d > 0 && pinch.d > 0) zoomBy(pinch.d / now.d);
+          panBy(now.x - pinch.x, now.y - pinch.y);
+          pinch = now;
+        }
+      } else if (mouse) {
+        panBy(e.clientX - mouse.x, e.clientY - mouse.y);
+        mouse = { x: e.clientX, y: e.clientY };
+      }
+    };
+    const onUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (e.pointerType !== 'touch') mouse = null;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+    };
+  }, [camera, el]);
+  return null;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -221,8 +335,9 @@ const flowCount = (density: number, dim: 2 | 3) => Math.round(Math.min(5000, Mat
 
 /** Particles drifting along the field through the box (a 2D field: on the plane z = 0), each with
  *  a trail that fades out behind it; faster and brighter where |F| is larger. */
-function Flow3D({ field, R, density, H, color, lut }: {
-  field: FieldItem; R: number; density: number; H: number; color: string | null; lut: Float32Array;
+function Flow3D({ field, center, k, z0, density, H, color, lut }: {
+  field: FieldItem; center: [number, number, number]; k: number; z0: number | null; density: number; H: number;
+  color: string | null; lut: Float32Array;
 }) {
   const dim = field.dim;
   const count = flowCount(density, dim);
@@ -245,22 +360,22 @@ function Flow3D({ field, R, density, H, color, lut }: {
   useEffect(() => () => { state.segs.dispose(); state.heads.dispose(); }, [state]);
   useEffect(() => () => { lineMat.dispose(); pointMat.dispose(); }, [lineMat, pointMat]);
 
-  const live = useRef({ field, R, H, color, lut });
-  live.current = { field, R, H, color, lut };
+  // Particles live in scene units (the box is [−S, S]³); the field is read at centre + k · p.
+  const live = useRef({ field, center, k, z0, H, color, lut });
+  live.current = { field, center, k, z0, H, color, lut };
 
   // Start every particle somewhere in the box, part way through its life.
   const spawn = (k: number, fresh: boolean) => {
-    const { R } = live.current;
-    const x = (Math.random() * 2 - 1) * R, y = (Math.random() * 2 - 1) * R, z = dim === 3 ? (Math.random() * 2 - 1) * R : 0;
+    const x = (Math.random() * 2 - 1) * S, y = (Math.random() * 2 - 1) * S, z = dim === 3 ? (Math.random() * 2 - 1) * S : (live.current.z0 ?? 0);
     const t = state.trail;
     for (let j = 0; j < TRAIL; j++) { t[(k * TRAIL + j) * 3] = x; t[(k * TRAIL + j) * 3 + 1] = y; t[(k * TRAIL + j) * 3 + 2] = z; }
     state.life[k] = 2 + Math.random() * 3;
     state.age[k] = fresh ? Math.random() * state.life[k] : 0;
   };
-  useMemo(() => { for (let k = 0; k < count; k++) spawn(k, true); }, [state, field.fn]); // eslint-disable-line
+  useMemo(() => { for (let k = 0; k < count; k++) spawn(k, true); }, [state, field.fn, dim === 2 && z0]); // eslint-disable-line
 
   useFrame((_, delta) => {
-    const { field: f, R, H, color: solid, lut } = live.current;
+    const { field: f, center: [cx, cy, cz], k: w, H, color: solid, lut } = live.current;
     const dt = Math.min(0.05, delta);
     const { trail: t, age, life, mag, segPos, segCol, headPos, headCol } = state;
     const out: [number, number, number] = [0, 0, 0];
@@ -269,11 +384,11 @@ function Flow3D({ field, R, density, H, color, lut }: {
     // Velocity in box units per second along F: a steady pace, faster where |F| is larger.
     const vel = (x: number, y: number, z: number, v: number[]) => {
       let ok = false;
-      try { ok = f.fn(x, y, z, out); } catch { ok = false; }
+      try { ok = f.fn(cx + x * w, cy + y * w, dim === 3 ? cz + z * w : 0, out); } catch { ok = false; }
       if (!ok) return -1;
       const m = Math.hypot(out[0], out[1], dim === 3 ? out[2] : 0);
       if (!(m > 0)) return -1;
-      const speed = R * 0.32 * (0.2 + 0.8 * Math.min(1, m / H));
+      const speed = S * 0.32 * (0.2 + 0.8 * Math.min(1, m / H));
       v[0] = (out[0] / m) * speed; v[1] = (out[1] / m) * speed; v[2] = dim === 3 ? (out[2] / m) * speed : 0;
       return m;
     };
@@ -290,7 +405,7 @@ function Flow3D({ field, R, density, H, color, lut }: {
         if (m2 < 0) m = -1;
         else { nx = x + b[0] * dt; ny = y + b[1] * dt; nz = z + b[2] * dt; }
       }
-      if (m < 0 || Math.abs(nx) > R || Math.abs(ny) > R || Math.abs(nz) > R) { spawn(k, false); mag[k] = 0; continue; }
+      if (m < 0 || Math.abs(nx) > S || Math.abs(ny) > S || Math.abs(nz) > S) { spawn(k, false); mag[k] = 0; continue; }
       t.copyWithin(i + 3, i, i + (TRAIL - 1) * 3); // the trail moves back one place
       t[i] = nx; t[i + 1] = ny; t[i + 2] = nz;
       mag[k] = m;

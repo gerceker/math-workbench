@@ -1,5 +1,6 @@
 import { useStore } from './store';
 import type { FieldItem } from './App';
+import { clamp3d } from './Plot3D';
 
 /** The bar over the plot: how the field is drawn, and the view buttons. */
 export function Controls({ fields }: { fields: FieldItem[] }) {
@@ -8,7 +9,7 @@ export function Controls({ fields }: { fields: FieldItem[] }) {
   const reset = useStore((st) => st.resetView);
   const is2d = s.view === '2d';
   const slice = is2d && fields.some((f) => f.dim === 3);
-  const zoom = (k: number) => (is2d ? set({ range: s.range * k }) : set({ range3d: Math.min(50, Math.max(0.5, +(s.range3d * k).toFixed(2))) }));
+  const zoom = (k: number) => (is2d ? set({ range: s.range * k }) : set({ range3d: clamp3d(s.range3d * k) }));
 
   return (
     <>

@@ -33,9 +33,11 @@ An undefined name gets a **Define** button, which adds `name = 1`.
   leaving fading trails). Drag to move, scroll or pinch to zoom at the
   pointer. Hovering shows F, |F|, ∇·F and ∇×F (the scalar ∂v/∂x − ∂u/∂y) of each field at the pointer. A 3D field
   is shown on the plane z = c (the **z =** box).
-- **3D**: arrows filling the box [−R, R]³ (a 2D field: on the plane z = 0), or **Flow**: particles with trails
-  moving through the box. Drag to orbit, scroll to zoom at the
-  pointer, right-drag to pan. The +/− buttons change the box.
+- **3D**: arrows filling a box (a 2D field: on the plane z = 0), or **Flow**: particles with trails moving
+  through the box. The box is a window onto space showing centre ± R on each axis: it keeps its size on screen,
+  and scrolling (or pinching, or the +/− buttons) changes R, so zooming out brings more of the field in.
+  Right-drag, Shift + drag or two fingers move the centre, so the field slides through the box; drag to orbit.
+  The corners show the box's bounds, and the axes are drawn where they pass through it.
 
 One field is coloured by |F| (plasma; the scale is about the 95th percentile of |F| in view, so a singularity
 doesn't wash it out). Several fields each get their own colour, and in 2D they sit side by side in each cell.

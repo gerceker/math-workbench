@@ -47,7 +47,7 @@ export default function App() {
 
 const HINT = {
   '2d': 'drag · move   scroll · zoom at cursor   hover · probe',
-  '3d': 'drag · orbit   scroll · zoom at cursor   right-drag · pan',
+  '3d': 'drag · orbit   scroll · zoom   right-drag · move',
 };
 
 function TopBar() {

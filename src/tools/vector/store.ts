@@ -22,15 +22,16 @@ export type Settings = {
   centerY: number;
   range: number;
   grid: boolean;
-  /** 3D: the box is [−range3d, range3d]³. */
+  /** 3D: the box is centre3d ± range3d on each axis. */
   range3d: number;
+  center3d: [number, number, number];
   /** 2D view of a 3D field: the plane z = zSlice. */
   zSlice: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
-  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, zSlice: 0,
+  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0,
 };
 
 type State = {
@@ -84,7 +85,7 @@ export const useStore = create<State>()(
       setFocus: (focusId) => set({ focusId }),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       resetView: () => set((s) => ({
-        settings: { ...s.settings, centerX: 0, centerY: 0, range: DEFAULT_SETTINGS.range, range3d: DEFAULT_SETTINGS.range3d },
+        settings: { ...s.settings, centerX: 0, centerY: 0, range: DEFAULT_SETTINGS.range, range3d: DEFAULT_SETTINGS.range3d, center3d: [0, 0, 0] },
       })),
       clearAll: () => {
         const r = row();
