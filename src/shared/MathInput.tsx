@@ -25,7 +25,7 @@ type Props = {
   onMoveDown: () => void;
   /** Words that turn into commands as they are typed (e.g. erf → \\operatorname{erf}), on top of
    *  MathLive's own; null turns one of MathLive's off. Read when the field is created. */
-  shortcuts?: Record<string, string | null>;
+  shortcuts?: Record<string, string | null | { value: string; after: string }>;
 };
 
 // A MathLive field for one line of a tool's expression list: Enter, Backspace on an empty line and

@@ -288,7 +288,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
       if (n in CONST) { const v = CONST[n]; return () => v; }
       if (vars.has(n)) return compileVar(n);
       if (fieldNames.has(n)) throw new Error(`${n} is a field: use its components here`);
-      if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u i + v j`);
+      if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (assumed.has(n)) return () => 1;
       throw new UndefinedName(n);
     }
@@ -399,7 +399,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
         const { fn, dim } = field(comps);
         return { kind: 'field', name: nextName(), dim, fn, components: comps.length };
       }
-      throw new Error('Write a field: (u, v), F = (u, v) or F = u i + v j');
+      throw new Error('Write a field: (u, v), F = (u, v) or F = u î + v ĵ');
     }
     if (d.kind === 'func') {
       const comps = components(d.expr);

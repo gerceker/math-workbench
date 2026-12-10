@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UNIT_SHORTCUTS, hatUnits } from './math/units';
 import { flushSync } from 'react-dom';
 import { useStore, type Row } from './store';
 import { prettyName, type LineResult } from './math/compile';
@@ -6,10 +7,9 @@ import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
 
 // Typing these words turns them into functions instead of a product of letters.
-const SHORTCUTS: Record<string, string | null> = {
-  // MathLive turns "xi" into ξ, but here x i is x times the unit vector i (F = x i + y j).
-  // ξ is still there as \xi.
-  xi: null,
+const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
+  // MathLive turns "xi" into ξ; here x i is x times the unit vector î (UNIT_SHORTCUTS). ξ is \xi.
+  ...UNIT_SHORTCUTS,
   atan2: '\\operatorname{atan2}',
   sgn: '\\operatorname{sgn}',
   sign: '\\operatorname{sign}',
@@ -46,10 +46,10 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
       <details className="vf-help">
         <summary>How to write a field</summary>
         <dl>
-          <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u i + v j</code></dd>
-          <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u i + v j + w k</code></dd>
+          <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u î + v ĵ</code></dd>
+          <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
-          <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>\hat i</code> · <code>sin, cos, exp, ln, √, |x|, atan2, max, min</code></dd>
+          <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, atan2, max, min</code></dd>
         </dl>
       </details>
     </aside>
@@ -90,7 +90,13 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           shortcuts={SHORTCUTS}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
-          onBlur={() => useStore.getState().focusId === row.id && setFocus(null)}
+          onBlur={() => {
+            // Plain i, j, k left in the line (after a letter, as in a i) become î, ĵ, k̂.
+            const latex = useStore.getState().rows.find((r) => r.id === row.id)?.latex ?? '';
+            const tidy = hatUnits(latex);
+            if (tidy !== latex) setLatex(row.id, tidy);
+            if (useStore.getState().focusId === row.id) setFocus(null);
+          }}
           onEnter={() => {
             const next = neighbour(1);
             flushSync(() => (next && !next.latex.trim() ? setFocus(next.id) : insertAfter(row.id)));

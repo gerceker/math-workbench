@@ -1,0 +1,52 @@
+// The unit vectors i, j, k are written bold with a hat, \hat{\mathbf{i}}, so they stand apart from
+// variables. Typing does most of it (the shortcuts below); hatUnits tidies up a line when it is left.
+
+const HAT = (c: string) => `\\hat{\\mathbf{${c}}}`;
+
+/** Typed i, j, k become î, ĵ, k̂: alone after a number, an operator, a bracket or at the start, and
+ *  straight after x, y or z (x i is x times i). Not after other letters, so sin, min and pi still
+ *  type as words; those are caught by hatUnits when the line is left. */
+export const UNIT_SHORTCUTS: Record<string, { value: string; after: string } | string> = {};
+for (const c of 'ijk') {
+  UNIT_SHORTCUTS[c] = { value: HAT(c), after: 'nothing|digit|binop|relop|punct|openfence|closefence|space|frac|surd' };
+  for (const v of 'xyz') UNIT_SHORTCUTS[v + c] = v + HAT(c);
+}
+
+/** Commands whose braced argument is a name or text, not maths: left as it is. */
+const VERBATIM = new Set(['\\operatorname', '\\operatorname*', '\\mathrm', '\\text', '\\textrm', '\\begin', '\\end']);
+
+/** Every i, j, k in a line written as \hat{\mathbf{i}}: plain letters, \hat i, \vec i, \mathbf i.
+ *  Names and text (\operatorname{sign}), subscripts (F_i) and powers are left alone. */
+export function hatUnits(latex: string): string {
+  // A unit vector already found is held as MARK + I/J/K, so the scan below doesn't see a bare letter.
+  const MARK = '\u0001';
+  const held = (_: string, c: string) => MARK + c.toUpperCase();
+  // The canonical form and the other ways of writing a unit vector, out of the way first.
+  const s = latex
+    .replace(/\\hat\{\\mathbf\{([ijk])\}\}/g, held)
+    .replace(/\\(?:hat|vec|mathbf|boldsymbol|bm)\s*\{\s*(?:\\mathbf\{|\\boldsymbol\{)?([ijk])\}?\s*\}/g, held)
+    .replace(/\\(?:hat|vec)\s*\{\\([ij])math\}/g, held);
+  const tokens = s.match(/\\[a-zA-Z]+\*?|\\.|\s+|[^]/g) ?? [];
+  let out = '';
+  for (let t = 0; t < tokens.length; t++) {
+    const tok = tokens[t];
+    // A braced group or single token copied as it is (after a verbatim command, _ or ^).
+    const copyArg = () => {
+      let k = t + 1;
+      while (k < tokens.length && /^\s+$/.test(tokens[k])) k++;
+      if (tokens[k] === '{') {
+        let depth = 0;
+        for (; k < tokens.length; k++) {
+          if (tokens[k] === '{') depth++;
+          else if (tokens[k] === '}' && --depth === 0) break;
+        }
+      }
+      out += tokens.slice(t + 1, k + 1).join('');
+      t = k;
+    };
+    out += tok;
+    if (VERBATIM.has(tok) || tok === '_' || tok === '^') copyArg();
+    else if (/^[ijk]$/.test(tok)) out = out.slice(0, -1) + MARK + tok.toUpperCase();
+  }
+  return out.replace(new RegExp(`${MARK}([IJK])`, 'g'), (_, c: string) => HAT(c.toLowerCase()));
+}
