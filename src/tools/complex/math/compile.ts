@@ -43,18 +43,20 @@ const CONSTANTS: Record<string, Complex> = {
   Pi: new Complex(Math.PI, 0),
   EulerGamma: new Complex(0.5772156649015329, 0), // γ, the Euler–Mascheroni constant
   tau: new Complex(2 * Math.PI, 0), // τ = 2π
+  phi: new Complex((1 + Math.sqrt(5)) / 2, 0), // ϕ, the golden ratio
 };
-const RESERVED = new Set(['i', 'e', 'z', 'x', 'y', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau']);
+const RESERVED = new Set(['i', 'e', 'z', 'x', 'y', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau', 'phi']);
 // The constants that can be turned off in the settings (shared/constants.ts), by the names they are
 // read as; off, Compute Engine's names become plain ones (Pi → pi), names for the user to define.
-const CONSTANT_ID: Record<string, ConstantId> = { e: 'e', ExponentialE: 'e', Pi: 'pi', EulerGamma: 'gamma', tau: 'tau' };
+const CONSTANT_ID: Record<string, ConstantId> = { e: 'e', ExponentialE: 'e', Pi: 'pi', EulerGamma: 'gamma', tau: 'tau', phi: 'phi' };
 const PLAIN: Record<string, string> = { Pi: 'pi', ExponentialE: 'e', EulerGamma: 'gamma' };
 /** The constants turned off, for the compileProgram call under way (and the parsing it does). */
 let constantsOff: ReadonlySet<string> = new Set();
 const isOff = (name: string) => name in CONSTANT_ID && constantsOff.has(CONSTANT_ID[name]);
 const constantOf = (name: string) => (isOff(name) ? undefined : CONSTANTS[name]);
+// \varphi is read as GoldenRatio, \phi as phi: both are ϕ here.
 const withNames = (j: Json): Json =>
-  typeof j === 'string' ? (isOff(j) && PLAIN[j] ? PLAIN[j] : j) : Array.isArray(j) ? j.map(withNames) : j;
+  typeof j === 'string' ? (j === 'GoldenRatio' ? 'phi' : isOff(j) && PLAIN[j] ? PLAIN[j] : j) : Array.isArray(j) ? j.map(withNames) : j;
 // The input variables: z, and its parts x = Re z, y = Im z (so z = x + iy).
 const INPUT_ERRORS: Record<string, string> = {
   z: 'z is the input variable and can’t be redefined',
@@ -207,7 +209,7 @@ function parse(latex: string): Json {
   const json = ce.parse(latex, { canonical: false }).json;
   const err = findError(json);
   if (err) throw new Error(err);
-  return constantsOff.size ? withNames(json) : json;
+  return withNames(json);
 }
 function findError(j: Json): string | null {
   if (!isArr(j)) return null;
@@ -382,7 +384,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       continue;
     }
     if (RESERVED.has(d.name) && !isOff(d.name)) {
-      const shown: Record<string, string> = { Pi: 'π', EulerGamma: 'γ', tau: 'τ', ImaginaryUnit: 'i', ExponentialE: 'e' };
+      const shown: Record<string, string> = { Pi: 'π', EulerGamma: 'γ', tau: 'τ', phi: 'ϕ', ImaginaryUnit: 'i', ExponentialE: 'e' };
       const own = d.name in CONSTANT_ID ? ': turn it off in the settings to use it as a name' : '';
       L.error = INPUT_ERRORS[d.name] ?? `“${shown[d.name] ?? d.name}” is a built-in constant${own}`;
       continue;
@@ -843,7 +845,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
   // Numbers and i, π, e only (no names): such a value can be dragged on the plane.
   const isConstant = (e: Json): boolean =>
     typeof e === 'number' ? true
-      : typeof e === 'string' ? ['i', 'e', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau'].includes(e) && !isOff(e)
+      : typeof e === 'string' ? ['i', 'e', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau', 'phi'].includes(e) && !isOff(e)
       : Array.isArray(e) ? e.slice(1).every(isConstant)
       : typeof e === 'object' && e !== null && 'num' in e;
 
@@ -933,7 +935,7 @@ const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'eta'
   'Delta', 'Theta', 'Lambda', 'Xi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega'];
 const GREEK_CHAR: Record<string, string> = {
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', eta: 'η', theta: 'θ', vartheta: 'ϑ', iota: 'ι',
-  kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ',
+  kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'ϕ',
   varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Sigma: 'Σ',
   Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
 };

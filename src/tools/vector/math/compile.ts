@@ -58,7 +58,7 @@ const head = (j: Json) => (isArr(j) ? j[0] : null);
 const RENAME: Record<string, string> = { CatalanConstant: 'G', GoldenRatio: 'phi', EulerGamma: 'gamma' };
 // The constants that can be turned off in the settings (shared/constants.ts), by the names they are
 // read as; off, they are plain names (Pi → pi) for the user to define.
-const CONSTANT_ID: Record<string, ConstantId> = { Pi: 'pi', Pi2: 'pi', ExponentialE: 'e', e: 'e', gamma: 'gamma', tau: 'tau' };
+const CONSTANT_ID: Record<string, ConstantId> = { Pi: 'pi', Pi2: 'pi', ExponentialE: 'e', e: 'e', gamma: 'gamma', tau: 'tau', phi: 'phi' };
 const PLAIN: Record<string, string> = { Pi: 'pi', ExponentialE: 'e' };
 /** The constants turned off, for the compileProgram call under way. */
 let constantsOff: ReadonlySet<string> = new Set();
@@ -356,7 +356,7 @@ const INVERSE: Record<string, string> = {
   Sin: 'Arcsin', Cos: 'Arccos', Tan: 'Arctan', Cot: 'Arccot', Csc: 'Arccsc', Sec: 'Arcsec',
   Sinh: 'Arsinh', Cosh: 'Arcosh', Tanh: 'Artanh', Coth: 'Arcoth', Sech: 'Arsech', Csch: 'Arcsch',
 };
-const CONST: Record<string, number> = { Pi: Math.PI, ExponentialE: Math.E, e: Math.E, Pi2: 2 * Math.PI, tau: 2 * Math.PI };
+const CONST: Record<string, number> = { Pi: Math.PI, ExponentialE: Math.E, e: Math.E, Pi2: 2 * Math.PI, tau: 2 * Math.PI, phi: (1 + Math.sqrt(5)) / 2 };
 
 /** An error for the user: a slip in the program itself (reading a property of undefined…) is not theirs to fix. */
 const readable = (e: unknown) =>
@@ -392,7 +392,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     if (!d || L.error || d.kind === 'expr') continue;
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
     if (isConstant(d.name)) {
-      const shown: Record<string, string> = { Pi: 'π', Pi2: 'π', ExponentialE: 'e', gamma: 'γ', tau: 'τ' };
+      const shown: Record<string, string> = { Pi: 'π', Pi2: 'π', ExponentialE: 'e', gamma: 'γ', tau: 'τ', phi: 'ϕ' };
       L.error = `${shown[d.name] ?? d.name} is a built-in constant: turn it off in the settings to use it as a name`;
       continue;
     }

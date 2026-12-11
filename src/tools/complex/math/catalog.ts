@@ -111,6 +111,7 @@ export const CATALOG: CatalogGroup[] = [
       item('\\pi', '\\pi', 'pi'),
       item('\\tau', '\\tau', 'tau, τ = 2π (one full turn)'),
       item('\\gamma', '\\gamma', 'Euler–Mascheroni constant γ ≈ 0.5772'),
+      item('\\phi', '\\phi', 'golden ratio ϕ = (1 + √5)/2 ≈ 1.618'),
     ],
   },
 ];

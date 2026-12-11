@@ -105,8 +105,8 @@ its colour menu: twelve presets (red, orange, yellow, green, teal, blue, indigo,
 saved with the line and doesn't shift the colours of the others.
 
 Write functions of `z`, of its parts `x` = Re z and `y` = Im z, or mix them: `w = x^2 + iy + z^2`. Built-in constants:
-`i`, `e`, `π` (`\pi`), `τ` (`\tau` = 2π, also accepted in the t-range boxes as `tau`) and `γ` (`\gamma`, the
-Euler–Mascheroni constant 0.5772156649…). Each but `i` can be turned off in the settings (the sliders button over
+`i`, `e`, `π` (`\pi`), `τ` (`\tau` = 2π, also accepted in the t-range boxes as `tau`), `γ` (`\gamma`, the
+Euler–Mascheroni constant 0.5772156649…) and `ϕ` (`\phi` or `\varphi`, the golden ratio (1 + √5)/2). Each but `i` can be turned off in the settings (the sliders button over
 the list), under **Built-in constants**: its letter is then a name of your own (`τ = 2`).
 
 Derivatives come in two notations: `\frac{d}{dz}(…)` (type `d/dz`), also `\frac{d^2}{dz^2}` and `\frac{df}{dz}`,

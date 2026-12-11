@@ -100,6 +100,7 @@ export const CATALOG: CatalogGroup[] = [
       item('e', 'e', 'Euler’s number'),
       item('\\tau', '\\tau', 'tau, τ = 2π'),
       item('\\gamma', '\\gamma', 'Euler–Mascheroni constant γ ≈ 0.5772 (turn it off in the settings to use γ as a name)'),
+      item('\\phi', '\\phi', 'golden ratio ϕ = (1 + √5)/2 ≈ 1.618 (turn it off in the settings to use ϕ as a name)'),
     ],
   },
 ];
