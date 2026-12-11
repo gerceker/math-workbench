@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { TOOLS, type Tool } from '../tools';
 import { useTheme } from '../shared/theme';
 import { Logo, ThemeButton } from '../shared/chrome';
+import { MovedNotice } from './MovedNotice';
 import './home.css';
 
 /** The main page: what Math Workbench is, and a card for each tool. */
@@ -30,6 +31,8 @@ export default function Home() {
           {TOOLS.map((t) => <ToolCard key={t.path} tool={t} />)}
         </section>
       </main>
+
+      <MovedNotice />
     </div>
   );
 }
