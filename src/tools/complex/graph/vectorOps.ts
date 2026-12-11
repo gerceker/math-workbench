@@ -3,11 +3,21 @@ import { useStore } from '../store';
 import { outlined, type Grab, type View2D } from './View2D';
 import { complexLatex } from './PlanePlot2D';
 
-/** A probe: the line div(p) or curl(p) at the point (x, y). `line`: its row, and its operator as
- *  typed when p is a number the probe can rewrite (null when p is a name: curl(a)). */
-export type OpItem = { id: string; kind: 'div' | 'curl'; x: number; y: number; line: { key: string; head: string | null } };
-
 type Fn = (x: number, y: number) => Complex;
+
+/** A probe: the line div(w)(p) or curl(w)(p) at the point (x, y) of the field of w (`fn`). `line`:
+ *  its row, and the line up to the point, div(w), as typed, when p is a number the probe can rewrite
+ *  (null when p is a name: curl(w)(a)). */
+export type OpItem = { id: string; kind: 'div' | 'curl'; x: number; y: number; fn: Fn | undefined; line: { key: string; head: string | null } };
+
+/** The surface a probe's field name stands for: the first line with that name; w is also the first
+ *  surface shown when no line is called w (a surface typed without a name, 1/z, is w). */
+export function fieldOf<T extends { kind: string }>(name: string, results: T[], shown: (i: number) => boolean): Fn | undefined {
+  const plots = results.flatMap((r, i) => (r.kind === 'plot' ? [{ r: r as unknown as { label: string; fn: Fn }, i }] : []));
+  const named = plots.find(({ r }) => r.label.replace(/\(.*$/, '') === name);
+  if (named) return named.r.fn;
+  return name === 'w' ? plots.find(({ i }) => shown(i))?.r.fn : undefined;
+}
 
 // Divergence and curl probes of Vector mode. The field is F = (Re w, Im w), or the Pólya field
 // (Re w, −Im w) when that option is on: the same field the arrows show.
@@ -60,14 +70,14 @@ function layout(ops: OpItem[], v: View2D) {
 
 /** Each probe: a dot at its point, a leader to its marker (a ring showing the sign: arrows out / in,
  *  or turning), and its value beside the marker. */
-export function drawOps(g: CanvasRenderingContext2D, v: View2D, ops: OpItem[], fn: Fn | undefined, polya: boolean, range: number) {
+export function drawOps(g: CanvasRenderingContext2D, v: View2D, ops: OpItem[], polya: boolean, range: number) {
   if (!ops.length) return;
   g.save();
   g.font = '600 12px "JetBrains Mono Variable", ui-monospace, monospace';
   g.textBaseline = 'middle';
   for (const { op, X, Y, cx, cy, side } of layout(ops, v)) {
     if (X < -80 || X > v.w + 80 || Y < -80 || Y > v.h + 120) continue;
-    const val = fn ? opValue(op.kind, fn, polya, op.x, op.y, range) : NaN;
+    const val = op.fn ? opValue(op.kind, op.fn, polya, op.x, op.y, range) : NaN;
     const col = OP_COLOR[op.kind];
 
     // Leader from the point to the ring, and the point itself.

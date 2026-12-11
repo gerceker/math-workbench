@@ -76,6 +76,10 @@ every point:
 A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
 divergence or curl of a constant vector is a number or vector, `div(F(2, 3)) = 0`.
 
+The value at one point is written with the point after the field: `div(F)(1, 2)` (`curl(F)(1, 2, 3)` of a 3D
+field is a vector). It shows `∇·F = 4 at (1, 2)`. `div(F)` alone is always the whole field. The complex grapher
+writes its probes the same way, `div(w)(1+i)`.
+
 When several heat maps are shown, the first one in the list is drawn. The line's swatch hides it.
 
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag

@@ -8,7 +8,7 @@ import { Sidebar } from './components/Sidebar';
 import { Graph, type PlotItem } from './components/Graph';
 import type { CurveItem } from './graph/Parametric3D';
 import type { NumberItem } from './graph/PlanePlot2D';
-import type { OpItem } from './graph/vectorOps';
+import { fieldOf, type OpItem } from './graph/vectorOps';
 import type { GraphItem } from './graph/RealPlot2D';
 import { fmtComplex } from './math/format';
 import { CURVE_COLORS } from './theme';
@@ -99,7 +99,8 @@ export default function App() {
       if (!row.hidden) graphs.push({ key: row.id, label: `${r.axis} · line ${i + 1}`, axis: r.axis, fn: r.fn as GraphItem['fn'], color });
     }
     if (r.kind === 'op' && !row.hidden && isFinite(r.at.re) && isFinite(r.at.im)) {
-      typedOps.push({ id: row.id, kind: r.op, x: r.at.re, y: r.at.im, line: { key: row.id, head: r.constant ? r.head : null } });
+      const fn = fieldOf(r.of, results, (k) => !rows[k].hidden);
+      typedOps.push({ id: row.id, kind: r.op, x: r.at.re, y: r.at.im, fn, line: { key: row.id, head: r.constant ? r.head : null } });
     }
     if (r.kind === 'value' && isFinite(r.value.re) && isFinite(r.value.im)) {
       const color = nextColor(row.id);

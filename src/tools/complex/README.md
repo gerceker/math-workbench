@@ -64,13 +64,16 @@ is undefined. Drop mode and Draw mode take turns.
 Vector mode also shows the numbers of the list as points (over the arrows or the flow); a number written as a
 constant (`a = 1 + i`) can be dragged there, as in Plane mode, and hovering a point probes it.
 
-**∇·F / ∇×F** (Vector mode): divergence and curl probes. Each probe is a line of the list, `div(p)` or `curl(p)`
-(also `∇·(p)`, `∇×(p)`), where p is a number (`div(1+i)`) or a name (`curl(a)`). Drag the ∇·F or ∇×F chip of the
+**∇·F / ∇×F** (Vector mode): divergence and curl probes. Each probe is a line of the list, `div(w)(p)` or `curl(w)(p)`
+(also `∇·w(p)`, `∇×w(p)`): the field first (w, or the name of another surface, `div(f)(1+i)` for
+`f(z) = …`), then the point, a number (`div(w)(1+i)`) or a name (`curl(w)(a)`). `div(w)` alone is kept for the
+whole field as a heat map, still to come; the vector field tool writes its values at a point the same way,
+`div(F)(1, 2)`. Lines of earlier versions, `div(1+i)`, are rewritten as `div(w)(1+i)` when the page loads. Drag the ∇·F or ∇×F chip of the
 top-left bar onto the plane, or click it, to add such a line at that point; then type the point exactly in the
 line, or drag the probe. The line shows the value, and on the plane each probe has a dot at its point and its
 marker up and to the right (probes at the same point stack): arrows out (source) or in (sink) for ∇·F, a turning
 arrow, anticlockwise when positive, for ∇×F, with the value beside it. Dragging a probe rewrites its line
-(`div(1+i)` → `div(2-0.5i)`), and dragging it off the plane removes the line; for `curl(a)`, drag the point a
+(`div(w)(1+i)` → `div(w)(2-0.5i)`), and dragging it off the plane removes the line; for `curl(w)(a)`, drag the point a
 itself. × in the bar removes all the probe lines.
 
 The field is F = (Re w, Im w), or the Pólya field (Re w, −Im w) when that option is on, so for an analytic f the

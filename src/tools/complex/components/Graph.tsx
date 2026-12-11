@@ -15,6 +15,7 @@ import { Labels, type LabelItem } from '../graph/Labels';
 import { VectorPlot2D } from '../graph/VectorPlot2D';
 import { DropPointsButton, useTracers } from '../../../shared/plot2d/tracers';
 import { opLatex, type OpItem } from '../graph/vectorOps';
+import { plotName } from '../math/compile';
 import { viewScale } from '../graph/View2D';
 import { PlanePlot2D, type NumberItem } from '../graph/PlanePlot2D';
 import { RealPlot2D, type GraphItem } from '../graph/RealPlot2D';
@@ -367,7 +368,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
           : mode.kind === 'vector'
           ? `colour |w| 0–${fmtNum(settings.maxHeight)}${settings.polya ? ' · Pólya field' : ''}${settings.vectorStyle !== 'arrows' && plots.length > 1 ? ` · ${settings.vectorStyle === 'flow' ? 'flow' : 'lines'} of line ${plots[0].line}` : ''}`
           : `${mode.signed ? `|${mode.heightLabel}|` : mode.heightLabel} ≤ ${fmtNum(settings.maxHeight)}`}
-      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}</div>}
+      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} of={plotName(plots[0]?.label ?? 'w')} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}</div>}
 
       <div className="legend">
         {curveMode || planeMode || realMode || zwMode ? (
@@ -511,13 +512,14 @@ function VectorStyleSwitch() {
 }
 
 /** Vector mode: ∇·F and ∇×F chips. Drag one onto the plane, or click it (near the centre), to add
- *  a line div(p) / curl(p) at that point: the point can then be typed exactly, or the probe dragged. */
-function OperatorPalette({ ops }: { ops: OpItem[] }) {
+ *  a line div(w)(p) / curl(w)(p) at that point, `of` the field shown (w): the point can then be typed
+ *  exactly, or the probe dragged. */
+function OperatorPalette({ ops, of }: { ops: OpItem[]; of: string }) {
   const add = (kind: 'div' | 'curl', x: number, y: number) => {
     const s = useStore.getState().settings;
     const canvas = document.querySelector<HTMLCanvasElement>('.stage canvas.plot2d');
     const scale = canvas ? Math.min(canvas.clientWidth, canvas.clientHeight) / 2 / s.range : 100;
-    useStore.getState().addLine(opLatex(`\\operatorname{${kind}}`, x, y, scale));
+    useStore.getState().addLine(opLatex(`\\operatorname{${kind}}\\left(${of}\\right)`, x, y, scale));
   };
   const count = ops.length;
   const clear = () => { for (const o of ops) useStore.getState().remove(o.line.key); };
@@ -573,8 +575,8 @@ function OperatorPalette({ ops }: { ops: OpItem[] }) {
 
   return (
     <div className="op-palette">
-      {chip('div', '∇·F', 'Divergence: drag onto the plane (or click) to add a line div(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
-      {chip('curl', '∇×F', 'Curl (anticlockwise is positive): drag onto the plane (or click) to add a line curl(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
+      {chip('div', '∇·F', 'Divergence: drag onto the plane (or click) to add a line div(w)(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
+      {chip('curl', '∇×F', 'Curl (anticlockwise is positive): drag onto the plane (or click) to add a line curl(w)(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
       {count > 0 && (
         <button className="op-clear" title="Remove all the div( ) and curl( ) lines" onClick={clear} aria-label="Remove all probes">×</button>
       )}

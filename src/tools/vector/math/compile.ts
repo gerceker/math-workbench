@@ -19,6 +19,7 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //   div, curl    div(F), curl(F), also div(F(x, y, z)), ∇·F, ∇×F, D = div(F), G = curl(F): the
 //                divergence (a number at each point: a heat map) and the curl (in 2D the number
 //                ∂v/∂x − ∂u/∂y, a heat map; in 3D a new field). Worked out numerically.
+//                At a point: div(F)(1, 2), curl(F)(1, 2, 0), its value there.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -45,7 +46,9 @@ export type LineResult =
   | { kind: 'function'; name: string; params: string[] }
   /** div(F) or curl(F). scalar: the divergence, or the curl's z component (the 2D curl), at each
    *  point; fn: the curl as a field (3D), null for div. dim: that of F. */
-  | { kind: 'calc'; op: 'div' | 'curl'; name: string; of: string; dim: 2 | 3; scalar: ScalarFn; fn: FieldFn | null };
+  | { kind: 'calc'; op: 'div' | 'curl'; name: string; of: string; dim: 2 | 3; scalar: ScalarFn; fn: FieldFn | null }
+  /** div(F)(p) or curl(F)(p): the value at the point p, a number (a 3D field's curl: a vector). */
+  | { kind: 'calcAt'; op: 'div' | 'curl'; of: string; at: number[]; value: number[] };
 
 /** A number at each point of space; NaN where it is not defined. */
 export type ScalarFn = (x: number, y: number, z: number) => number;
@@ -113,10 +116,15 @@ function delimited(d: Json[]): Json[] {
 }
 
 const CALC = new Set(['div', 'curl']);
-/** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of. */
-function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json } | null {
+/** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of; with
+ *  a point after it, div(F)(1, 2), also that point's coordinates. */
+function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json; at?: Json[] } | null {
   if (head(j) !== 'InvisibleOperator' || !isArr(j)) return null;
   const parts = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
+  if (parts.length === 3 && head(parts[1]) === 'Delimiter' && head(parts[2]) === 'Delimiter') {
+    const c = calcOf(['InvisibleOperator', parts[0], parts[1]]);
+    return c && { ...c, at: delimited(parts[2] as Json[]) };
+  }
   const op = parts.length === 2 ? nameOf(parts[0]) : null;
   if (!op || !CALC.has(op)) return null;
   let arg = parts[1];
@@ -256,7 +264,7 @@ function productIsVec(factors: Json[], vecs: Set<string>, funcs: Map<string, unk
  *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
 function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
   const c = calcOf(j);
-  if (c) return c.op === 'curl';
+  if (c) return c.op === 'curl' && !c.at;
   if (components(j, vecs, funcs)) return true;
   const n = nameOf(j);
   if (n !== null) return vecs.has(n);
@@ -583,6 +591,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
       case 'InvisibleOperator': {
         const c = calcOf(j);
+        if (c?.at) throw new Error(`${c.op}(F)(p), the value at a point, goes on a line of its own`);
         if (c?.op === 'div') return divergence(c.arg, params);
         if (c) throw new Error('curl F is a vector: |curl F| is its length');
         return invisible(args, params);
@@ -652,6 +661,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
     }
     const c = calcOf(j);
+    if (c?.at) throw new Error(`${c.op}(F)(p), the value at a point, goes on a line of its own`);
     if (c?.op === 'curl') return curlOf(c.arg, params);
     if (c) throw new Error('div F is a number at each point, not a vector');
     const n = nameOf(j);
@@ -856,6 +866,20 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       return { kind: 'curve', name: d.kind === 'expr' ? nextName('C', L) : d.name, dim, fn, param };
     }
     const c = d.kind !== 'func' ? calcOf(d.expr) : null;
+    if (c?.at) {
+      // At a point: the coordinates are numbers (or values of other lines), 2 or 3 of them.
+      const src = calcArg(c.arg, [], c.op);
+      const of = nameOf(c.arg) ?? '';
+      if (d.kind === 'assign') throw new Error(`Write ${c.op}(${of || 'F'})(1, 2) without a name`);
+      if (c.at.length < 2 || c.at.length > 3) throw new Error(`Write the point after it: ${c.op}(${of || 'F'})(1, 2) or (1, 2, 3)`);
+      const fs = c.at.map((a) => node(a, []));
+      if (fs.some(varies)) throw new Error('The point is numbers: x, y, z are not set here');
+      const at = fs.map((f) => f({ x: 0, y: 0, z: 0, args: [] }));
+      const e: Env = { x: at[0], y: at[1], z: at[2] ?? 0, args: [] };
+      if (c.op === 'div') return { kind: 'calcAt', op: 'div', of, at, value: [tidyZero(divergence(c.arg, [])(e))] };
+      const cv = curlOf(c.arg, []).fs.map((f) => tidyZero(f(e)));
+      return { kind: 'calcAt', op: 'curl', of, at, value: src.dim === 2 ? [cv[2]] : cv };
+    }
     if (c) {
       const src = calcArg(c.arg, [], c.op);
       const of = nameOf(c.arg) ?? '';

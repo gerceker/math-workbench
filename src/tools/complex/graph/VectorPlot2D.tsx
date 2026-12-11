@@ -60,7 +60,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
       deps={[plots, lut, graphs, sampled, draw.version, numbers, streamVersion, typedOps, settings.polya]}
       drawOver={(g, v) => {
         drawGraphs(g, v, graphs, true); drawCurveLines(g, v, sampled, true);
-        drawOps(g, v, ops, plots[0]?.fn, settings.polya, settings.range);
+        drawOps(g, v, ops, settings.polya, settings.range);
         drawNumbers(g, v, numbers); // over the probes: curl(a) rings the point a
       }}
       grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabOp(ops, sx, sy, v) ?? grabNumber(numbers, sx, sy, v) ?? draw.grab(sx, sy, v, hover)}

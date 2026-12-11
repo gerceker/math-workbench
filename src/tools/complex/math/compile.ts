@@ -28,9 +28,10 @@ export type LineResult =
   | { kind: 'plot'; label: string; fn: (x: number, y: number) => Complex }
   | { kind: 'funcdef'; name: string }
   | { kind: 'curve'; label: string; name: string; param: string; fn: (t: number) => Complex }
-  /** div(p) or curl(p): a ∇·F or ∇×F probe at the point p of Vector mode's field. `head` is the
-   *  operator as typed (to rewrite the line when the probe is dragged); `constant`: p is a number. */
-  | { kind: 'op'; op: 'div' | 'curl'; at: Complex; head: string; constant: boolean }
+  /** div(w)(p) or curl(w)(p): a ∇·F or ∇×F probe at the point p of the field of w (`of`). `head` is
+   *  the line up to the point, div(w), as typed (to rewrite the line when the probe is dragged);
+   *  `constant`: p is a number. */
+  | { kind: 'op'; op: 'div' | 'curl'; of: string; at: Complex; head: string; constant: boolean }
   /** axis 'y': y = f(x); axis 'x': x = f(y) (fn takes y). x = 2 is a vertical line. */
   | { kind: 'graph'; label: string; axis: 'x' | 'y'; fn: (u: number) => Complex };
 
@@ -336,23 +337,52 @@ function parseLine(latex: string): Def {
 
 /** tRanges[i]: the t interval of line i (its own, or the default), for contour integrals ∫_b. */
 export type TRange = { tMin: number; tMax: number };
-// div(p), curl(p) and ∇·(p), ∇×(p), typed in any of the ways MathLive may write them.
-const OP_LINE = /^(\\operatorname\{(?:\\mathrm\{)?(div|curl)\}?\}|\\mathrm\{(div|curl)\}|(div|curl)|\\nabla\s*(\\cdot|\\times))\s*(?:\\left\(|\()(.*?)(?:\\right\)|\))$/;
-function opLine(latex: string): { op: 'div' | 'curl'; head: string; arg: string } | null {
-  const m = OP_LINE.exec(latex);
+// div(w)(p), curl(w)(p) and ∇·w(p), ∇×w(p), typed in any of the ways MathLive may write them: the
+// field (a function's name) in the first brackets, the point in the second. div(w) alone (the whole
+// field) and the earlier div(p) are told apart, to say what to write.
+const OP_WORD = /^(\\operatorname\{(?:\\mathrm\{)?(div|curl)\}?\}|\\mathrm\{(div|curl)\}|(div|curl)|\\nabla\s*(\\cdot|\\times))\s*/;
+const OP_NAME = /^(?:\\left\(|\()\s*([A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?|\\[a-zA-Z]+)\s*(?:\\right\)|\))\s*/;
+const OP_POINT = /^(?:\\left\(|\()(.*?)(?:\\right\)|\))$/;
+type OpLine = { op: 'div' | 'curl'; word: string; of: string | null; ofLatex: string; arg: string | null };
+function opLine(latex: string): OpLine | null {
+  const m = OP_WORD.exec(latex);
   if (!m) return null;
-  const word = m[2] ?? m[3] ?? m[4];
-  const op = word ? (word as 'div' | 'curl') : m[5] === '\\cdot' ? 'div' : 'curl';
-  return { op, head: m[1], arg: m[6].trim() };
+  const w = m[2] ?? m[3] ?? m[4];
+  const op = w ? (w as 'div' | 'curl') : m[5] === '\\cdot' ? 'div' : 'curl';
+  let rest = latex.slice(m[0].length);
+  // div(w)(p), or ∇·w(p) with the name bare.
+  const n = OP_NAME.exec(rest) ?? /^(?!\\left|\\right)([A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?|\\[a-zA-Z]+)\s*(?=\\left\(|\()/.exec(rest);
+  let of: string | null = null;
+  const ofLatex = n?.[1] ?? '';
+  if (n) { of = n[1].replace(/^\\/, '').replace(/_\{?([A-Za-z0-9]+)\}?$/, '_$1'); rest = rest.slice(n[0].length); }
+  if (!rest.trim()) return of ? { op, word: m[1], of, ofLatex, arg: null } : null;
+  const p = OP_POINT.exec(rest);
+  return p ? { op, word: m[1], of, ofLatex, arg: p[1].trim() } : null;
 }
+
+/** A probe line of an earlier version, div(p) or curl(a) (a point), as this version writes it:
+ *  div(w)(p), curl(w)(a). Other lines are unchanged. (Run once on saved lines: div(f) is now a field.) */
+export function upgradeOpLatex(latex: string) {
+  const o = opLine(latex.trim());
+  if (!o) return latex;
+  const point = o.of === null ? o.arg : o.arg === null && o.of !== 'w' ? o.ofLatex : null;
+  return point ? `${o.word}\\left(w\\right)\\left(${point}\\right)` : latex;
+}
+
+/** The name a surface line gives its field, from its label: w, f(z) → f. */
+export const plotName = (label: string) => label.replace(/\(.*$/, '');
 
 export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[] = [], off: readonly string[] = []): LineResult[] {
   constantsOff = new Set(off);
-  type Line = { latex: string; index: number; empty?: boolean; error?: string; def?: Def; op?: { op: 'div' | 'curl'; head: string } };
+  type Line = { latex: string; index: number; empty?: boolean; error?: string; def?: Def; op?: { op: 'div' | 'curl'; head: string; of: string } };
   const lines: Line[] = latexes.map((l, index) => {
     const latex = normalizeLatex(l), o = opLine(latex);
     if (!o) return { latex, index };
-    return o.arg ? { latex: o.arg, index, op: { op: o.op, head: o.head } } : { latex: '', index, error: `Write a point: ${o.op}(1+i)` };
+    const sym = o.op === 'div' ? '∇·' : '∇×';
+    if (o.of === null) return { latex: '', index, error: `Write the field, then the point: ${o.op}(w)(${o.arg || '1+i'}) is ${sym}F of w at that point` };
+    if (o.arg === null) return { latex: '', index, error: `Add the point: ${o.op}(${o.of})(1+i) is ${sym}F at 1+i (the whole field as a heat map is still to come)` };
+    if (!o.arg) return { latex: '', index, error: `Write a point: ${o.op}(${o.of})(1+i)` };
+    return { latex: o.arg, index, op: { op: o.op, head: `${o.word}\\left(${o.of}\\right)`, of: o.of } };
   });
 
   for (const L of lines) {
@@ -856,8 +886,8 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     try {
       const r = build(L);
       if (!L.op) return r;
-      if (r.kind !== 'value') return { kind: 'error', error: `The point of ${L.op.op}( ) is a number, like ${L.op.op}(1+i) or ${L.op.op}(a)` };
-      return { kind: 'op', op: L.op.op, head: L.op.head, at: r.value, constant: r.constant };
+      if (r.kind !== 'value') return { kind: 'error', error: `The point of ${L.op.op}(${L.op.of})( ) is a number, like ${L.op.op}(${L.op.of})(1+i) or ${L.op.op}(${L.op.of})(a)` };
+      return { kind: 'op', op: L.op.op, of: L.op.of, head: L.op.head, at: r.value, constant: r.constant };
     } catch (e) {
       if (!(e instanceof UndefinedName)) return { kind: 'error', error: (e as Error).message };
       // Every undefined name of the line, not just the first: compile again with the names found

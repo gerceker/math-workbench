@@ -33,7 +33,7 @@ export const TOOLS: Tool[] = [
     tags: ['2D', '3D', 'ℂ → ℂ'],
     art: 'complex',
     page: lazy(() => import('./tools/complex')),
-    version: { stage: 'beta', number: '1.6.1' },
+    version: { stage: 'beta', number: '1.7.0' },
   },
   {
     path: 'vector-fields',

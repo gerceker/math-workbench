@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ModeKey } from './modes';
-import { curveNameSequence, definedNames } from './math/compile';
+import { curveNameSequence, definedNames, upgradeOpLatex } from './math/compile';
 
 // tMin/tMax: a curve's own parameter interval; null or absent = the default (settings.tMin/tMax).
 export type Row = {
@@ -170,6 +170,13 @@ export const useStore = create<State>()(
     }),
     {
       name: 'complex-grapher',
+      // 1: probe lines are div(w)(p), the field and then the point (they were div(p)).
+      version: 1,
+      migrate: (persisted, from) => {
+        const p = persisted as Partial<State>;
+        if (from < 1 && p?.rows) p.rows = p.rows.map((r) => ({ ...r, latex: upgradeOpLatex(r.latex) }));
+        return p as State;
+      },
       partialize: (s) => ({ rows: s.rows, settings: s.settings, mode: s.mode }),
       merge: (persisted, current) => {
         const p = persisted as Partial<State>;
@@ -177,7 +184,7 @@ export const useStore = create<State>()(
         const { vectorOps: oldOps, ...settings } = (p?.settings ?? {}) as Partial<Settings> & { vectorOps?: { kind: 'div' | 'curl'; x: number; y: number }[] };
         const fmt = (t: number) => +t.toFixed(4);
         const im = (y: number) => (y === 1 ? '+i' : y === -1 ? '-i' : y === 0 ? '' : `${y < 0 ? '' : '+'}${y}i`);
-        const opRows = (oldOps ?? []).map((o) => row(`\\operatorname{${o.kind}}\\left(${fmt(o.x)}${im(fmt(o.y))}\\right)`));
+        const opRows = (oldOps ?? []).map((o) => row(`\\operatorname{${o.kind}}\\left(w\\right)\\left(${fmt(o.x)}${im(fmt(o.y))}\\right)`));
         const rows = p?.rows ?? current.rows;
         return {
           ...current,

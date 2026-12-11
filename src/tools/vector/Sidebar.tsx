@@ -20,6 +20,9 @@ const caretShift = (latex: string) => 2 * (latex.match(/\\vec\s*\{/g)?.length ??
 
 // The tool's own words that turn into symbols as they are typed; the functions of its Functions panel
 // (CATALOG) and Greek letters do too (shared/shortcuts.ts).
+/** The colours of div and curl values, as in the complex grapher's probes. */
+const OP_COLOR = { div: '#0e9f8a', curl: '#d6457a' } as const;
+
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
   // MathLive turns "xi" into ξ; here x i is x times the unit vector î (UNIT_SHORTCUTS). ξ is \xi.
   ...UNIT_SHORTCUTS,
@@ -196,6 +199,12 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
               ? `divergence${result.of ? ` of ${prettyName(result.of)}` : ''} · heat map`
               : `curl${result.of ? ` of ${prettyName(result.of)}` : ''} · heat map in 2D${result.dim === 2 ? ' (∂v/∂x − ∂u/∂y)' : ' (its z part)'}, a field in 3D`}
             {row.hidden && ' · hidden'}
+          </div>
+        )}
+        {kind === 'calcAt' && (
+          <div className="vf-readout vf-op-readout" style={{ color: OP_COLOR[result.op] }}>
+            {result.op === 'div' ? '∇·' : '∇×'}{result.of ? prettyName(result.of) : 'F'} = {result.value.length === 1 ? fmtNum(result.value[0]) : `(${result.value.map(fmtNum).join(', ')})`}
+            <span className="note"> at ({result.at.map(fmtNum).join(', ')})</span>
           </div>
         )}
         {kind === 'vector' && (

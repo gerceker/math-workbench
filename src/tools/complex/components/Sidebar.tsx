@@ -11,7 +11,7 @@ import { SortableCards, useSortableCard } from '../../../shared/SortableCards';
 import { FunctionsPanel } from '../../../shared/FunctionsPanel';
 import { CATALOG } from '../math/catalog';
 import { ColorMenu } from './ColorMenu';
-import { OP_COLOR, OP_SYMBOL, fmtOp, opValue } from '../graph/vectorOps';
+import { OP_COLOR, OP_SYMBOL, fieldOf, fmtOp, opValue } from '../graph/vectorOps';
 
 type SheetSize = 'min' | 'half' | 'full';
 const SHEET_ORDER: SheetSize[] = ['min', 'half', 'full'];
@@ -67,9 +67,6 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
   const [showFunctions, setShowFunctions] = useState(false);
   // Domain mode paints one surface: the first visible one.
   const domainShown = rows.find((r, i) => results[i]?.kind === 'plot' && !r.hidden)?.id;
-  // Vector mode's field (its first visible surface): what div(p) and curl(p) lines measure.
-  const fieldResult = results[rows.findIndex((r) => r.id === domainShown)];
-  const field = fieldResult?.kind === 'plot' ? fieldResult.fn : undefined;
   const closeFunctions = useCallback(() => setShowFunctions(false), []);
   const sheet = useSheet();
 
@@ -129,7 +126,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           {rows.map((r, i) => (
             <ExpressionCard
               key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={curveColor[r.id]}
-              notShown={r.id !== domainShown} field={field} fixed={i === rows.length - 1 && !r.latex.trim()}
+              notShown={r.id !== domainShown} field={results[i]?.kind === 'op' ? fieldOf((results[i] as { of: string }).of, results, (k) => !rows[k]?.hidden) : undefined} fixed={i === rows.length - 1 && !r.latex.trim()}
             />
           ))}
         </SortableCards>
@@ -149,7 +146,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           <dt>Special</dt><dd><code>z!</code> · <code>Gamma(z)</code> → Γ · <code>zeta(z)</code> → ζ · <code>erf(z)</code>, <code>erfc(z)</code> (type the names)</dd>
           <dt>Derivative</dt><dd><code>d/dz</code> then <code>(…)</code> · <code>f'(z)</code>, <code>f''(z)</code> · also <code>d/dt</code> (curves), <code>d/dx</code></dd>
           <dt>Integral</dt><dd><code>int</code> → ∫: <code>∫_C f(z) dz</code> along curve C (its t range) · <code>∮_C</code> · <code>∫_a^b … dz</code> along a segment</dd>
-          <dt>Vector</dt><dd><code>div(1+i)</code> → ∇·F, <code>curl(a)</code> → ∇×F at a point of the field (also dragged from the bar in Vector mode)</dd>
+          <dt>Vector</dt><dd><code>div(w)(1+i)</code> → ∇·F, <code>curl(w)(a)</code> → ∇×F of the field of w at a point (also dragged from the bar in Vector mode)</dd>
           <dt>Keys</dt><dd><kbd>/</kbd> fraction · <kbd>^</kbd> power · <kbd>Enter</kbd> new line · <kbd>↑</kbd><kbd>↓</kbd> move</dd>
         </dl>
       </details>
@@ -262,7 +259,7 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
               <span className="meta-note"> at {fmtComplex(result.at)}{polya ? ' · Pólya field' : ''}{mode !== 'vector' ? ' · shown in Vector mode' : ''}</span>
             </div>
           ) : (
-            <div className="meta">{result.op === 'div' ? 'divergence' : 'curl'} at {fmtComplex(result.at)} · needs a field: w = …</div>
+            <div className="meta">{result.op === 'div' ? 'divergence' : 'curl'} at {fmtComplex(result.at)} · needs a field: {result.of} = …</div>
           )
         )}
         {kind === 'plot' && (
