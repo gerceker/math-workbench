@@ -6,9 +6,10 @@ import { FlowLayer as SharedFlowLayer } from '../../../shared/plot2d/FlowLayer';
 // The flow layer moved to src/shared/plot2d/FlowLayer.tsx (shared by every tool). Here the field is
 // w = f(z) as (Re w, Im w), or the Pólya field (Re w, −Im w): for an analytic f, the velocity of an
 // ideal fluid.
-export function FlowLayer({ fn, settings, lut, bg }: { fn: ((x: number, y: number) => Complex) | null; settings: Settings; lut: Float32Array | number[]; bg: string }) {
+/** H: |w| at which the colour and speed reach their top. */
+export function FlowLayer({ fn, settings, H, lut, bg }: { fn: ((x: number, y: number) => Complex) | null; settings: Settings; H: number; lut: Float32Array | number[]; bg: string }) {
   const field = useVectorField(fn, settings.polya);
-  return <SharedFlowLayer field={field} view={settings} density={settings.arrowDensity} H={settings.maxHeight} lut={lut} bg={bg} />;
+  return <SharedFlowLayer field={field} view={settings} density={settings.arrowDensity} H={H} lut={lut} bg={bg} />;
 }
 
 /** w = f(z) as a 2D field (Re w, Im w), or the Pólya field (Re w, −Im w): the same function while

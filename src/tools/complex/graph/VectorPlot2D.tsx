@@ -14,6 +14,8 @@ import { TracerBar, TracerLayer, tracerGrab } from '../../../shared/plot2d/trace
 import { computeStreamlines, drawStreamlines } from './streamlines';
 import { drawOps, grabOp, opValue, type OpField, type OpItem } from './vectorOps';
 import { drawHeat } from '../../../shared/plot2d/heat';
+import { magnitudeScale } from '../../../shared/plot2d/magnitudeScale';
+import { useStore } from '../store';
 
 type Fn = (x: number, y: number) => Complex;
 export type Probe2D = { label: string; x: number; y: number; w: Complex; kind?: 'number' };
@@ -37,6 +39,10 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
   const plain = theme === 'dark' ? '#f2f2f2' : '#1d2333';
   const lut = heat?.fn ? solidLut(plain) : SEQUENTIAL_LUT[theme];
   const lastScale = useRef(0);
+  // The colour scale for |w|: picked from the field in view (as in the vector field tool), or the
+  // fixed "Colour scale max |w|" of the settings.
+  const [autoH, setAutoH] = useState(1);
+  const H = settings.colorAuto ? autoH : settings.maxHeight;
 
   const sampled = useSampledCurves(curves);
   const ops = typedOps;
@@ -59,12 +65,12 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
     <>
     {/* The particles go under the plane's canvas, which is then transparent: grid, curves and
         points stay on top of the trails. */}
-    {flow && <FlowLayer fn={plots[0]?.fn ?? null} settings={settings} lut={lut} bg={SCENE[theme].bg} />}
+    {flow && <FlowLayer fn={plots[0]?.fn ?? null} settings={settings} H={H} lut={lut} bg={SCENE[theme].bg} />}
     <View2DCanvas
       transparent={flow}
       settings={settings}
       marker={probe}
-      deps={[plots, lut, graphs, sampled, draw.version, numbers, streamVersion, typedOps, settings.polya, heat]}
+      deps={[plots, lut, graphs, sampled, draw.version, numbers, streamVersion, typedOps, settings.polya, heat, H]}
       drawOver={(g, v) => {
         drawGraphs(g, v, graphs, true); drawCurveLines(g, v, sampled, true);
         drawOps(g, v, ops, settings.polya, settings.range);
@@ -78,6 +84,13 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
           const s = drawHeat(g, v, (x, y) => opValue(heat.op, fn, settings.polya, x, y, settings.range), 0, flow ? 0.55 : 0.8);
           if (s !== lastScale.current) { lastScale.current = s; queueMicrotask(() => onHeatScale(s)); }
         }
+        if (settings.colorAuto && plots.length) {
+          const h = magnitudeScale(plots.map((p) => (x: number, y: number) => {
+            try { const w = p.fn(x, y); return Math.hypot(w.re, w.im); } catch { return NaN; }
+          }), v);
+          if (h !== autoH) queueMicrotask(() => setAutoH(h));
+          queueMicrotask(() => useStore.getState().setAutoColorMax(h));
+        }
         if (flow) return; // the particles are drawn by the flow layer below
         if (streams) {
           const p = plots[0];
@@ -86,7 +99,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
           // The colour range is part of the view here: with "Zoom scales colour" it changes on every
           // wheel step, and the moved picture keeps its old colours until it is traced again.
           const look = `${v.w}|${v.h}|${settings.arrowDensity}|${settings.polya}|${dpr}|${theme}|${heat?.fn ? 'plain' : 'mag'}`;
-          const view = `${v.scale}|${v.ox}|${v.oy}|${settings.maxHeight}`;
+          const view = `${v.scale}|${v.ox}|${v.oy}|${H}`;
           const c = streamCache.current;
           const same = !!c && c.fn === p.fn && c.look === look;
           if (same && c.view === view) { g.drawImage(c.img, 0, 0, v.w, v.h); return; }
@@ -106,12 +119,12 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
           img.width = Math.max(1, Math.round(v.w * dpr)); img.height = Math.max(1, Math.round(v.h * dpr));
           const ig = img.getContext('2d')!;
           ig.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawStreamlines(ig, lines, lut, settings.maxHeight);
+          drawStreamlines(ig, lines, lut, H);
           streamCache.current = { look, view, fn: p.fn, scale: v.scale, ox: v.ox, oy: v.oy, img };
           g.drawImage(img, 0, 0, v.w, v.h);
           return;
         }
-        const R = settings.range, n = settings.arrowDensity, H = settings.maxHeight;
+        const R = settings.range, n = settings.arrowDensity;
         const cell = (2 * R) / n;
         // Arrows sit on a fixed lattice in the plane, so they slide with it when dragging.
         const i0 = Math.floor(v.x0 / cell) - 1, i1 = Math.ceil(v.x1 / cell);

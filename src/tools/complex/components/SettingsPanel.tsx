@@ -12,6 +12,10 @@ export function SettingsPanel() {
   const plane = kind === 'plane';
   const real = kind === 'real';
   const domain = kind === 'domain';
+  const autoMax = useStore((st) => st.autoColorMax);
+  // Vector mode with an automatic colour scale: the field shows the scale picked from the view.
+  const auto = vector && s.colorAuto;
+  const shownMax = auto ? autoMax : s.maxHeight;
 
   const num = (key: keyof Settings) => (e: React.FocusEvent<HTMLInputElement>) => {
     const v = parseFloat(e.target.value);
@@ -27,7 +31,16 @@ export function SettingsPanel() {
       </div>
       {!curve && !plane && !real && !domain && <div className="field">
         <label>{vector ? 'Colour scale max |w|' : 'Height cap'}</label>
-        <input key={`h${s.maxHeight}`} type="number" min={0.1} step={1} defaultValue={s.maxHeight} onBlur={num('maxHeight')} onKeyDown={enterBlur} />
+        <input
+          key={`h${auto}${shownMax}`} type="number" min={0} step="any" defaultValue={+shownMax.toPrecision(6)}
+          title={auto ? 'Picked from what is in view; type a value to fix it' : undefined}
+          onBlur={(e) => {
+            const v = parseFloat(e.target.value.replace(',', '.'));
+            if (v > 0 && isFinite(v)) { if (v !== shownMax) set(vector ? { maxHeight: v, colorAuto: false } : { maxHeight: v }); }
+            else e.target.value = String(+shownMax.toPrecision(6));
+          }}
+          onKeyDown={enterBlur}
+        />
       </div>}
       {kind === 'surface' && (
         <div className="field">
@@ -44,7 +57,10 @@ export function SettingsPanel() {
       <div className="toggles">
         {(kind === 'surface' || domain) && <Toggle label="|w| contour bands" on={s.contours} onChange={(v) => set({ contours: v })} />}
         {!domain && <Toggle label="Grid & frame" on={s.grid} onChange={(v) => set({ grid: v })} />}
-        {!curve && !plane && !real && !domain && <Toggle label={vector ? 'Zoom scales colour' : 'Zoom scales height'} on={s.zoomHeight} onChange={(v) => set({ zoomHeight: v })} />}
+        {vector
+          // Off: the colour scale stays where it is now.
+          ? <Toggle label="Zoom scales colour" on={s.colorAuto} onChange={(v) => set(v ? { colorAuto: true } : { colorAuto: false, maxHeight: autoMax })} />
+          : !curve && !plane && !real && !domain && <Toggle label="Zoom scales height" on={s.zoomHeight} onChange={(v) => set({ zoomHeight: v })} />}
         {plane && <Toggle label="Numbers as vectors from 0" on={s.numberStyle === 'vector'} onChange={(v) => set({ numberStyle: v ? 'vector' : 'point' })} />}
         {curve && <Toggle label="Shadow on the complex plane" on={s.curveShadow} onChange={(v) => set({ curveShadow: v })} />}
         {curve && <Toggle label="Shadow of x(t) = Re z" on={s.curveShadowX} onChange={(v) => set({ curveShadowX: v })} />}

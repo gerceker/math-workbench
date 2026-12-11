@@ -6,6 +6,7 @@ import { View2DCanvas, drawArrow, viewScale, type Grab, type View2D } from '../.
 import { vectorLatex } from './math/drag';
 import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
 import { FlowLayer } from '../../shared/plot2d/FlowLayer';
+import { magnitudeScale } from '../../shared/plot2d/magnitudeScale';
 import { TracerBar, TracerLayer, tracerGrab } from '../../shared/plot2d/tracers';
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
@@ -29,27 +30,10 @@ function planar(f: FieldItem, zSlice: number): Field2D {
   };
 }
 
-/** A colour scale for |F|: about the 95th percentile of |F| over the view (a few outliers near a
- *  singularity don't wash everything out), rounded to a tidy number. */
-function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
-  const ms: number[] = [];
+/** The colour scale for |F|, picked from the fields over the view (see magnitudeScale). */
+function fieldsScale(fields: FieldItem[], v: View2D, zSlice: number) {
   const t: [number, number, number] = [0, 0, 0];
-  const N = 24;
-  for (const f of fields) {
-    for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) {
-        const x = v.x0 + ((i + 0.5) / N) * (v.x1 - v.x0), y = v.y0 + ((j + 0.5) / N) * (v.y1 - v.y0);
-        if (f.fn(x, y, zSlice, t)) ms.push(Math.hypot(t[0], t[1]));
-      }
-    }
-  }
-  if (!ms.length) return 1;
-  ms.sort((a, b) => a - b);
-  const m = ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))];
-  if (!(m > 0)) return 1;
-  const mag = Math.pow(10, Math.floor(Math.log10(m)));
-  const k = m / mag;
-  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
+  return magnitudeScale(fields.map((f) => (x: number, y: number) => (f.fn(x, y, zSlice, t) ? Math.hypot(t[0], t[1]) : NaN)), v);
 }
 
 export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; probes: ProbeItem[] }) {
@@ -153,7 +137,7 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
             if (hs !== heatScale) queueMicrotask(() => setHeatScale(hs));
           }
           if (!fields.length) return;
-          const scaleH = settings.colorAuto ? magnitudeScale(fields, v, z0) : settings.colorMax;
+          const scaleH = settings.colorAuto ? fieldsScale(fields, v, z0) : settings.colorMax;
           if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
           if (settings.colorAuto) queueMicrotask(() => useStore.getState().setAutoColorMax(scaleH));
           if (flow) return; // the particles are drawn by the flow layer below

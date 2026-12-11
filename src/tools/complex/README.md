@@ -54,6 +54,9 @@ from every cell of a grid that no line has crossed yet, and stop at the view's e
 would come too close to another line. The density slider sets their spacing. With the Pólya field, `w = q/(z − p)`
 is the field of a point charge q at p, so `w = 1/(z+1) − 2/(z−1)` shows two charges and their field lines. While the
 view moves, the last picture is moved along; the lines are traced again once it stops.
+The colour scale of |w| for arrows, particles and lines is picked from what is in view (about the 95th percentile of
+|w|, rounded to 1, 2 or 5 × 10ⁿ, so a pole does not wash the rest out) while **Zoom scales colour** is on, as in the
+vector field tool; a value typed in **Colour scale max |w|** fixes it, and turning the switch off keeps the current one.
 
 **Drop points** (Vector mode, top-left bar; Esc leaves it): a click on the plane drops a point there and a drag a
 row of them, and each moves with the field as its velocity, dz/dt = w (or the Pólya field), with a fading trail

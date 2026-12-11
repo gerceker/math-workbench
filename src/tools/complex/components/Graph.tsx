@@ -70,7 +70,7 @@ function useDomainZoom() {
       frame.current = 0;
       const f = pending.current;
       pending.current = 1;
-      const { settings, setSettings } = useStore.getState();
+      const { settings, setSettings, mode } = useStore.getState();
       const a = anchor.current;
       if (pane.current === 'w') {
         // The w plane of z → w mode has its own view.
@@ -85,7 +85,8 @@ function useDomainZoom() {
       const k = range / settings.range;
       setSettings({
         range,
-        maxHeight: settings.zoomHeight ? settings.maxHeight * k : settings.maxHeight,
+        // (Vector mode has its own colour scale switch, colorAuto: its zoom leaves the height alone.)
+        maxHeight: settings.zoomHeight && MODES[mode].kind !== 'vector' ? settings.maxHeight * k : settings.maxHeight,
         ...(a && {
           centerX: a.x + (settings.centerX - a.x) * k,
           centerY: a.y + (settings.centerY - a.y) * k,
@@ -112,6 +113,9 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
   // div(w) / curl(w): the first one shown (whose field exists) is a heat map under Vector mode's arrows.
   const heat = opFields.find((h) => h.fn) ?? null;
   const [heatScale, setHeatScale] = useState(1);
+  // Vector mode's colour scale: picked from the view (the plot reports it), or the fixed setting.
+  const autoColorMax = useStore((s) => s.autoColorMax);
+  const colorMax = mode.kind === 'vector' && settings.colorAuto ? autoColorMax : settings.maxHeight;
   const zoom = useDomainZoom();
   const stageRef = useRef<HTMLElement>(null);
   const three = useRef<ThreeRefs | null>(null);
@@ -369,7 +373,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
         {realMode ? null : domainMode
           ? (plots.length ? `line ${plots[0].line}${plots.length > 1 ? ' (the first visible surface)' : ''}` : 'no surface to show')
           : mode.kind === 'vector'
-          ? `colour |w| 0–${fmtNum(settings.maxHeight)}${settings.polya ? ' · Pólya field' : ''}${settings.vectorStyle !== 'arrows' && plots.length > 1 ? ` · ${settings.vectorStyle === 'flow' ? 'flow' : 'lines'} of line ${plots[0].line}` : ''}`
+          ? `colour |w| 0–${fmtNum(colorMax)}${settings.polya ? ' · Pólya field' : ''}${settings.vectorStyle !== 'arrows' && plots.length > 1 ? ` · ${settings.vectorStyle === 'flow' ? 'flow' : 'lines'} of line ${plots[0].line}` : ''}`
           : `${mode.signed ? `|${mode.heightLabel}|` : mode.heightLabel} ≤ ${fmtNum(settings.maxHeight)}`}
       </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} of={plotName(plots[0]?.label ?? 'w')} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}</div>}
 
@@ -389,7 +393,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
             <div className="bar-ticks">
               {mode.colorKind === 'diverging' && <span>−{fmtNum(settings.maxHeight)}</span>}
               <span>0</span>
-              <span>{fmtNum(settings.maxHeight)}</span>
+              <span>{fmtNum(colorMax)}</span>
             </div>
           </div>
         )}

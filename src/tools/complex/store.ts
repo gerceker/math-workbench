@@ -19,6 +19,8 @@ export type Settings = {
   contours: boolean;
   grid: boolean;
   zoomHeight: boolean; // zooming also scales the height axis
+  /** Vector mode: the colour scale is picked from the field in view (else maxHeight). */
+  colorAuto: boolean;
   arrowDensity: number; // vector mode: arrows per side
   arrowScale: boolean; // vector mode: arrow length ∝ |w| (otherwise all equal)
   polya: boolean; // vector mode: draw the Pólya field conj(f)
@@ -67,6 +69,10 @@ type State = {
   setBounds: (id: string, min: number, max: number) => void;
   setTRange: (id: string, tMin: number | null, tMax: number | null) => void;
   setSettings: (s: Partial<Settings>) => void;
+  /** Vector mode: the colour scale the plot picked from the view (colorAuto), shown in the settings
+   *  and the legend. Not saved. */
+  autoColorMax: number;
+  setAutoColorMax: (v: number) => void;
   /** Adds a line at the end of the list (before the blank one), without moving the focus. */
   addLine: (latex: string) => void;
   setMode: (m: ModeKey) => void;
@@ -85,7 +91,7 @@ function withTrailing(rows: Row[]): Row[] {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true,
+  range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true, colorAuto: true,
   arrowDensity: 24, arrowScale: false, polya: false, vectorStyle: 'arrows', centerX: 0, centerY: 0,
   tMin: 0, tMax: 2 * Math.PI, paramOrder: 'txy', curveShadow: true, curveShadowX: true, curveShadowY: true,
   numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false,
@@ -96,6 +102,8 @@ export const useStore = create<State>()(
     (set) => ({
       rows: withTrailing([row('a=2i+3'), row('w=az^2')]),
       settings: DEFAULT_SETTINGS,
+      autoColorMax: 1,
+      setAutoColorMax: (v) => set((s) => (s.autoColorMax === v ? s : { autoColorMax: v })),
       mode: 'modarg',
       focusId: null,
       viewNonce: 0,
