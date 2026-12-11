@@ -12,9 +12,9 @@ const EXTRA_SHORTCUTS = {
   // Integrals with only the lower slot: a contour goes there (∫_b f(z) dz); type ^ for ∫_a^b.
   int: '\\int_{#?}',
   oint: '\\oint_{#?}',
-  // Vector mode probes: div(p), curl(p).
-  div: '\\operatorname{div}',
-  curl: '\\operatorname{curl}',
+  // Vector mode: divergence and curl, typed as words, written with del: ∇·w (a heat map), (∇·w)(1+i).
+  div: '\\nabla\\cdot',
+  curl: '\\nabla\\times',
 };
 
 export function MathInput(props: Omit<ComponentProps<typeof SharedMathInput>, 'shortcuts'>) {

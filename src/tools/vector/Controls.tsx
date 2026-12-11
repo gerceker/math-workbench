@@ -69,7 +69,7 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
               // div(F)(x, y) of the first field shown; a 3D field's on the plane z = zSlice.
               const f = fields[0], z = f.dim === 3 ? useStore.getState().settings.zSlice : null;
               const name = f.name.replace(/_(\w+)$/, '_{$1}');
-              useStore.getState().addLine(probeLatex(`\\operatorname{${kind}}\\left(${name}\\right)\\left(0,0\\right)`, x, y, z, scale));
+              useStore.getState().addLine(probeLatex(`\\left(\\nabla${kind === 'div' ? '\\cdot' : '\\times'} ${name}\\right)\\left(0,0\\right)`, x, y, z, scale));
             }}
             onClear={() => { for (const p of probes) useStore.getState().remove(p.row); }}
           />

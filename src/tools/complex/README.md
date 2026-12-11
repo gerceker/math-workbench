@@ -64,20 +64,21 @@ is undefined. Drop mode and Draw mode take turns.
 Vector mode also shows the numbers of the list as points (over the arrows or the flow); a number written as a
 constant (`a = 1 + i`) can be dragged there, as in Plane mode, and hovering a point probes it.
 
-**∇·F / ∇×F** (Vector mode): divergence and curl probes. Each probe is a line of the list, `div(w)(p)` or `curl(w)(p)`
-(also `∇·w(p)`, `∇×w(p)`): the field first (w, or the name of another surface, `div(f)(1+i)` for
-`f(z) = …`), then the point, a number (`div(w)(1+i)`) or a name (`curl(w)(a)`). The vector field tool writes
-its values at a point the same way, `div(F)(1, 2)`.
+**∇·F / ∇×F** (Vector mode): divergence and curl probes. Each probe is a line of the list, `(∇·w)(p)` or `(∇×w)(p)`
+(type the words div and curl: they turn into ∇· and ∇×; `∇·(w)(p)`, `∇·w(p)` and `div(w)(p)` read the same):
+the field first (w, or the name of another surface, `(∇·f)(1+i)` for `f(z) = …`), then the point, a number
+(`(∇·w)(1+i)`) or a name (`(∇×w)(a)`). The vector field tool writes its values at a point the same way,
+`(∇·F)(1, 2)`. Lines of earlier versions, `div(1+i)` and `div(w)(1+i)`, are rewritten when the page loads.
 
-`div(w)` or `curl(w)` alone is the whole field: in Vector mode a heat map under the arrows, blue where
+`∇·w` or `∇×w` alone is the whole field: in Vector mode a heat map under the arrows, blue where
 negative, pale near 0, red where positive, on a scale symmetric about 0 taken from the view (the legend shows
 it). Over it the arrows, lines or particles are drawn in one plain colour, and hovering adds its value at the
-pointer. The first one shown in the list is drawn; its swatch hides it. Lines of earlier versions, `div(1+i)`, are rewritten as `div(w)(1+i)` when the page loads. Drag the ∇·F or ∇×F chip of the
+pointer. The first one shown in the list is drawn; its swatch hides it. Drag the ∇·F or ∇×F chip of the
 top-left bar onto the plane, or click it, to add such a line at that point; then type the point exactly in the
 line, or drag the probe. The line shows the value, and on the plane each probe has a dot at its point and its
 marker up and to the right (probes at the same point stack): arrows out (source) or in (sink) for ∇·F, a turning
 arrow, anticlockwise when positive, for ∇×F, with the value beside it. Dragging a probe rewrites its line
-(`div(w)(1+i)` → `div(w)(2-0.5i)`), and dragging it off the plane removes the line; for `curl(w)(a)`, drag the point a
+(`(∇·w)(1+i)` → `(∇·w)(2-0.5i)`), and dragging it off the plane removes the line; for `(∇×w)(a)`, drag the point a
 itself. × in the bar removes all the probe lines.
 
 The field is F = (Re w, Im w), or the Pólya field (Re w, −Im w) when that option is on, so for an analytic f the

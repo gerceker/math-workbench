@@ -339,36 +339,50 @@ function parseLine(latex: string): Def {
 
 /** tRanges[i]: the t interval of line i (its own, or the default), for contour integrals ∫_b. */
 export type TRange = { tMin: number; tMax: number };
-// div(w)(p), curl(w)(p) and ∇·w(p), ∇×w(p), typed in any of the ways MathLive may write them: the
-// field (a function's name) in the first brackets, the point in the second. div(w) alone (the whole
-// field) and the earlier div(p) are told apart, to say what to write.
+// (∇·w)(p), (∇×w)(p), also ∇·(w)(p), div(w)(p), ∇·w(p), typed in any of the ways MathLive may write
+// them: the field (a function's name), then the point. ∇·w alone (the whole field) and the earlier
+// div(p) are told apart, to say what to write.
 const OP_WORD = /^(\\operatorname\{(?:\\mathrm\{)?(div|curl)\}?\}|\\mathrm\{(div|curl)\}|(div|curl)|\\nabla\s*(\\cdot|\\times))\s*/;
 const OP_NAME = /^(?:\\left\(|\()\s*([A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?|\\[a-zA-Z]+)\s*(?:\\right\)|\))\s*/;
+const OP_BARE = /^(?!\\left|\\right)([A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?|\\[a-zA-Z]+)\s*(?=\\left\(|\(|$)/;
 const OP_POINT = /^(?:\\left\(|\()(.*?)(?:\\right\)|\))$/;
-type OpLine = { op: 'div' | 'curl'; word: string; of: string | null; ofLatex: string; arg: string | null };
+const OP_GROUP = /^(?:\\left\(|\()\s*(.*?)\s*(?:\\right\)|\))\s*(?=\\left\(|\()/;
+/** `head`: the line up to the point, as typed, to rewrite the point when the probe is dragged. */
+type OpLine = { op: 'div' | 'curl'; head: string; of: string | null; ofLatex: string; arg: string | null };
 function opLine(latex: string): OpLine | null {
+  // (∇·w)(p): the operator and field in brackets, then the point.
+  const g = OP_GROUP.exec(latex);
+  if (g) {
+    const inner = opLine(g[1]);
+    const p = OP_POINT.exec(latex.slice(g[0].length));
+    if (inner && inner.of !== null && inner.arg === null && p) return { ...inner, head: g[0].trimEnd(), arg: p[1].trim() };
+  }
+  // (∇·w) alone: the whole field.
+  const whole = OP_POINT.exec(latex);
+  if (whole) { const inner = opLine(whole[1].trim()); if (inner && inner.arg === null) return inner; }
   const m = OP_WORD.exec(latex);
   if (!m) return null;
   const w = m[2] ?? m[3] ?? m[4];
   const op = w ? (w as 'div' | 'curl') : m[5] === '\\cdot' ? 'div' : 'curl';
   let rest = latex.slice(m[0].length);
-  // div(w)(p), or ∇·w(p) with the name bare.
-  const n = OP_NAME.exec(rest) ?? /^(?!\\left|\\right)([A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?|\\[a-zA-Z]+)\s*(?=\\left\(|\()/.exec(rest);
+  // ∇·(w)(p), or ∇·w(p) and ∇·w with the name bare.
+  const n = OP_NAME.exec(rest) ?? OP_BARE.exec(rest);
   let of: string | null = null;
   const ofLatex = n?.[1] ?? '';
   if (n) { of = n[1].replace(/^\\/, '').replace(/_\{?([A-Za-z0-9]+)\}?$/, '_$1'); rest = rest.slice(n[0].length); }
-  if (!rest.trim()) return of ? { op, word: m[1], of, ofLatex, arg: null } : null;
+  const head = latex.slice(0, latex.length - rest.length).trimEnd();
+  if (!rest.trim()) return of ? { op, head, of, ofLatex, arg: null } : null;
   const p = OP_POINT.exec(rest);
-  return p ? { op, word: m[1], of, ofLatex, arg: p[1].trim() } : null;
+  return p ? { op, head, of, ofLatex, arg: p[1].trim() } : null;
 }
 
 /** A probe line of an earlier version, div(p) or curl(a) (a point), as this version writes it:
- *  div(w)(p), curl(w)(a). Other lines are unchanged. (Run once on saved lines: div(f) is now a field.) */
+ *  (∇·w)(p), (∇×w)(a). Other lines are unchanged. (Run once on saved lines: ∇·f is now a field.) */
 export function upgradeOpLatex(latex: string) {
   const o = opLine(latex.trim());
   if (!o) return latex;
   const point = o.of === null ? o.arg : o.arg === null && o.of !== 'w' ? o.ofLatex : null;
-  return point ? `${o.word}\\left(w\\right)\\left(${point}\\right)` : latex;
+  return point ? `\\left(\\nabla${o.op === 'div' ? '\\cdot' : '\\times'} w\\right)\\left(${point}\\right)` : latex;
 }
 
 /** The name a surface line gives its field, from its label: w, f(z) → f. */
@@ -384,10 +398,10 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     const latex = normalizeLatex(l), o = opLine(latex);
     if (!o) return { latex, index };
     const sym = o.op === 'div' ? '∇·' : '∇×';
-    if (o.of === null) return { latex: '', index, error: `Write the field, then the point: ${o.op}(w)(${o.arg || '1+i'}) is ${sym}F of w at that point` };
+    if (o.of === null) return { latex: '', index, error: `Write the field, then the point: (${sym}w)(${o.arg || '1+i'}) is ${sym}F of w at that point` };
     if (o.arg === null) return { latex: '', index, field: { op: o.op, of: o.of } };
-    if (!o.arg) return { latex: '', index, error: `Write a point: ${o.op}(${o.of})(1+i)` };
-    return { latex: o.arg, index, op: { op: o.op, head: `${o.word}\\left(${o.of}\\right)`, of: o.of } };
+    if (!o.arg) return { latex: '', index, error: `Write a point: (${sym}${o.of})(1+i)` };
+    return { latex: o.arg, index, op: { op: o.op, head: o.head, of: o.of } };
   });
 
   for (const L of lines) {
@@ -892,7 +906,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     try {
       const r = build(L);
       if (!L.op) return r;
-      if (r.kind !== 'value') return { kind: 'error', error: `The point of ${L.op.op}(${L.op.of})( ) is a number, like ${L.op.op}(${L.op.of})(1+i) or ${L.op.op}(${L.op.of})(a)` };
+      if (r.kind !== 'value') return { kind: 'error', error: `The point is a number, like (${L.op.op === 'div' ? '∇·' : '∇×'}${L.op.of})(1+i) or (${L.op.op === 'div' ? '∇·' : '∇×'}${L.op.of})(a)` };
       return { kind: 'op', op: L.op.op, of: L.op.of, head: L.op.head, at: r.value, constant: r.constant };
     } catch (e) {
       if (!(e instanceof UndefinedName)) return { kind: 'error', error: (e as Error).message };

@@ -146,7 +146,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           <dt>Special</dt><dd><code>z!</code> · <code>Gamma(z)</code> → Γ · <code>zeta(z)</code> → ζ · <code>erf(z)</code>, <code>erfc(z)</code> (type the names)</dd>
           <dt>Derivative</dt><dd><code>d/dz</code> then <code>(…)</code> · <code>f'(z)</code>, <code>f''(z)</code> · also <code>d/dt</code> (curves), <code>d/dx</code></dd>
           <dt>Integral</dt><dd><code>int</code> → ∫: <code>∫_C f(z) dz</code> along curve C (its t range) · <code>∮_C</code> · <code>∫_a^b … dz</code> along a segment</dd>
-          <dt>Vector</dt><dd><code>div(w)(1+i)</code> → ∇·F, <code>curl(w)(a)</code> → ∇×F of the field of w at a point (also dragged from the bar in Vector mode)</dd>
+          <dt>Vector</dt><dd><code>∇·w</code>, <code>∇×w</code> (type div, curl) → a heat map; <code>(∇·w)(1+i)</code>, <code>(∇×w)(a)</code> → the value at a point (also dragged from the bar in Vector mode)</dd>
           <dt>Keys</dt><dd><kbd>/</kbd> fraction · <kbd>^</kbd> power · <kbd>Enter</kbd> new line · <kbd>↑</kbd><kbd>↓</kbd> move</dd>
         </dl>
       </details>

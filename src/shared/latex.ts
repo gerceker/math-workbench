@@ -20,3 +20,15 @@ export function openFences(latex: string): string {
   for (const e of edits) out = out.slice(0, e.at) + e.text + out.slice(e.at + e.len);
   return out;
 }
+
+/** div and curl written as words, \operatorname{div}, as ∇· and ∇× (how the tools write them now):
+ *  div(F)(p) → (∇·F)(p) and div(F) → ∇·F when F is a name, otherwise just the word swapped. */
+export function nablaWords(latex: string) {
+  const WORD = String.raw`\\operatorname\{(?:\\mathrm\{)?(div|curl)\}?\}\s*`;
+  const NAME = String.raw`(\\vec\{\\mathbf\{[A-Za-z]\}\}|\\vec\{[A-Za-z]\}|[A-Za-z](?:_\{?[A-Za-z0-9]+\}?)?)`;
+  const sym = (w: string) => (w === 'div' ? '\\nabla\\cdot' : '\\nabla\\times');
+  return latex
+    .replace(new RegExp(String.raw`^${WORD}\\left\(\s*${NAME}\s*\\right\)\s*(?=\\left\(|\()`), (_, w: string, n: string) => String.raw`\left(${sym(w)} ${n}\right)`)
+    .replace(new RegExp(String.raw`^${WORD}\\left\(\s*${NAME}\s*\\right\)\s*$`), (_, w: string, n: string) => `${sym(w)} ${n}`)
+    .replace(new RegExp(WORD, 'g'), (_, w: string) => `${sym(w)} `);
+}

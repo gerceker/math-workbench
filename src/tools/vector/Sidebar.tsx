@@ -18,16 +18,19 @@ const caretKey = (latex: string) => plainVectors(latex).replace(/\s+/g, '');
 // Each name written \vec{\mathbf{a}} takes two more caret offsets than a plain a (the body, and in it).
 const caretShift = (latex: string) => 2 * (latex.match(/\\vec\s*\{/g)?.length ?? 0);
 
-// The tool's own words that turn into symbols as they are typed; the functions of its Functions panel
-// (CATALOG) and Greek letters do too (shared/shortcuts.ts).
 /** The colours of div and curl values, as in the complex grapher's probes. */
 const OP_COLOR = { div: '#0e9f8a', curl: '#d6457a' } as const;
 
+// The tool's own words that turn into symbols as they are typed; the functions of its Functions panel
+// (CATALOG) and Greek letters do too (shared/shortcuts.ts).
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
   // MathLive turns "xi" into ξ; here x i is x times the unit vector î (UNIT_SHORTCUTS). ξ is \xi.
   ...UNIT_SHORTCUTS,
   // Products of vectors: * gives ·; × is typed "cross".
   cross: '\\times',
+  // Divergence and curl: typed as words, written with del.
+  div: '\\nabla\\cdot',
+  curl: '\\nabla\\times',
 };
 
 /** The expression list: one field, value or function per line. */

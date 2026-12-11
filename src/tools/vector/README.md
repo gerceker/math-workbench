@@ -61,24 +61,25 @@ the colour scale of |F| (picked from what is in view while **Zoom scales colour*
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
 and its floor grid), arrow length ∝ |F|, and the built-in constants.
 
-**Divergence and curl**: a line `div(F)` or `curl(F)` (typed as words, or from the Functions panel; also
-`div(F(x, y, z))`, `∇·F`, `∇×F`, and named, `D = div(F)`, `G = curl(F)`) works the field out numerically at
-every point:
+**Divergence and curl**: a line `∇·F` or `∇×F` (type the words div and curl: they turn into ∇· and ∇×; or
+pick them from the Functions panel; also `∇·(F(x, y, z))`, and named, `D = ∇·F`, `G = ∇×F`; `div(F)` written
+with the word still reads) works the field out numerically at every point:
 
 - 2D view: a heat map under the arrows, blue where negative, pale near 0, red where positive, on a scale
-  symmetric about 0 taken from the view. `div F` is ∂u/∂x + ∂v/∂y (+ ∂w/∂z); `curl F` of a 2D field is
+  symmetric about 0 taken from the view. `∇·F` is ∂u/∂x + ∂v/∂y (+ ∂w/∂z); `∇×F` of a 2D field is
   ∂v/∂x − ∂u/∂y, of a 3D field its z part (on the plane z = …). Over a heat map a lone field's arrows are drawn
   in one plain colour; hovering shows the value at the pointer.
-- 3D view: `div F` fills the box with dots coloured the same way, clearer the nearer the value is to 0, so
-  the box can be looked through (a 2D field's: one layer at z = 0). `curl F` is a new field, drawn with arrows
-  like any other, and a named one (`G = curl(F)`) can be used in other lines.
+- 3D view: `∇·F` fills the box with dots coloured the same way, clearer the nearer the value is to 0, so
+  the box can be looked through (a 2D field's: one layer at z = 0). `∇×F` is a new field, drawn with arrows
+  like any other, and a named one (`G = ∇×F`) can be used in other lines.
 
 A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
-divergence or curl of a constant vector is a number or vector, `div(F(2, 3)) = 0`.
+divergence or curl of a constant vector is a number or vector, `∇·F(2, 3) = 0`.
 
-The value at one point is written with the point after the field: `div(F)(1, 2)` (`curl(F)(1, 2, 3)` of a 3D
-field is a vector). It shows `∇·F = 4 at (1, 2)`. `div(F)` alone is always the whole field. The complex grapher
-writes its probes the same way, `div(w)(1+i)`.
+The value at one point is written with the point after the bracketed operator: `(∇·F)(1, 2)` (`(∇×F)(1, 2, 3)`
+of a 3D field is a vector; `∇·(F)(1, 2)` and `div(F)(1, 2)` read the same). It shows `∇·F = 4 at (1, 2)`. `∇·F`
+alone is always the whole field. The complex grapher writes its probes the same way, `(∇·w)(1+i)`. Lines saved
+with the words, `div(F)`, are written with ∇ when the page loads.
 
 In the 2D view each such line is a probe on the plane, as in the complex grapher: a dot at the point and a marker
 beside it, arrows out (source) or in (sink) for ∇·F and a turning arrow (anticlockwise when positive) for ∇×F,

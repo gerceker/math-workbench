@@ -531,7 +531,7 @@ function OperatorPalette({ ops, of }: { ops: OpItem[]; of: string }) {
       canvas=".stage canvas.plot2d"
       view={() => useStore.getState().settings}
       field={of}
-      onAdd={(kind, x, y, scale) => useStore.getState().addLine(opLatex(`\\operatorname{${kind}}\\left(${of}\\right)`, x, y, scale))}
+      onAdd={(kind, x, y, scale) => useStore.getState().addLine(opLatex(`\\left(\\nabla${kind === 'div' ? '\\cdot' : '\\times'} ${of}\\right)`, x, y, scale))}
       onClear={() => { for (const o of ops) useStore.getState().remove(o.line.key); }}
     />
   );

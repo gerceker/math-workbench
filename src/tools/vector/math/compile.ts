@@ -119,15 +119,23 @@ const CALC = new Set(['div', 'curl']);
 /** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of; with
  *  a point after it, div(F)(1, 2), also that point's coordinates. */
 function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json; at?: Json[] } | null {
+  // (∇·F) in brackets: the same.
+  if (head(j) === 'Delimiter' && isArr(j)) { const items = delimited(j); return items.length === 1 ? calcOf(items[0]) : null; }
   if (head(j) !== 'InvisibleOperator' || !isArr(j)) return null;
   const parts = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
+  // At a point: div(F)(1, 2), ∇·(F)(1, 2), (∇·F)(1, 2).
   if (parts.length === 3 && head(parts[1]) === 'Delimiter' && head(parts[2]) === 'Delimiter') {
     const c = calcOf(['InvisibleOperator', parts[0], parts[1]]);
     return c && { ...c, at: delimited(parts[2] as Json[]) };
   }
-  const op = parts.length === 2 ? nameOf(parts[0]) : null;
+  if (parts.length === 2 && head(parts[0]) === 'Delimiter' && head(parts[1]) === 'Delimiter') {
+    const c = calcOf(parts[0]);
+    return c && !c.at ? { ...c, at: delimited(parts[1] as Json[]) } : null;
+  }
+  const op = parts.length >= 2 ? nameOf(parts[0]) : null;
   if (!op || !CALC.has(op)) return null;
-  let arg = parts[1];
+  // ∇·F(2, 3): the divergence of F(2, 3) (a constant vector), not the value at a point.
+  let arg = parts.length === 2 ? parts[1] : ['InvisibleOperator', ...parts.slice(1)];
   if (head(arg) === 'Delimiter' && isArr(arg)) {
     const items = delimited(arg);
     if (items.length === 1) arg = items[0];

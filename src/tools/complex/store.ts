@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ModeKey } from './modes';
 import { curveNameSequence, definedNames, upgradeOpLatex } from './math/compile';
+import { nablaWords } from '../../shared/latex';
 
 // tMin/tMax: a curve's own parameter interval; null or absent = the default (settings.tMin/tMax).
 export type Row = {
@@ -184,8 +185,9 @@ export const useStore = create<State>()(
         const { vectorOps: oldOps, ...settings } = (p?.settings ?? {}) as Partial<Settings> & { vectorOps?: { kind: 'div' | 'curl'; x: number; y: number }[] };
         const fmt = (t: number) => +t.toFixed(4);
         const im = (y: number) => (y === 1 ? '+i' : y === -1 ? '-i' : y === 0 ? '' : `${y < 0 ? '' : '+'}${y}i`);
-        const opRows = (oldOps ?? []).map((o) => row(`\\operatorname{${o.kind}}\\left(w\\right)\\left(${fmt(o.x)}${im(fmt(o.y))}\\right)`));
-        const rows = p?.rows ?? current.rows;
+        const opRows = (oldOps ?? []).map((o) => row(`\\left(\\nabla${o.kind === 'div' ? '\\cdot' : '\\times'} w\\right)\\left(${fmt(o.x)}${im(fmt(o.y))}\\right)`));
+        // div and curl are written ∇· and ∇× now.
+        const rows = (p?.rows ?? current.rows).map((r) => ({ ...r, latex: nablaWords(r.latex) }));
         return {
           ...current,
           ...p,

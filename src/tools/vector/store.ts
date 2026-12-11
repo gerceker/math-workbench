@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { nablaWords } from '../../shared/latex';
 import { hatUnits } from './math/units';
 
 // The vector field tool's state: its expression list and view settings, saved in the browser
@@ -137,8 +138,8 @@ export const useStore = create<State>()(
           ...current,
           ...p,
           settings: { ...DEFAULT_SETTINGS, ...p?.settings },
-          // Unit vectors as this version writes them (î with a dotless ı under the hat).
-          rows: withTrailing((p?.rows ?? current.rows).map((r) => ({ ...r, latex: hatUnits(r.latex) }))),
+          // Unit vectors as this version writes them (î with a dotless ı under the hat), and div, curl as ∇·, ∇×.
+          rows: withTrailing((p?.rows ?? current.rows).map((r) => ({ ...r, latex: nablaWords(hatUnits(r.latex)) }))),
         };
       },
     },
