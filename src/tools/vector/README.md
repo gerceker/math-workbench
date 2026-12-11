@@ -82,7 +82,7 @@ An undefined name gets a **Define** button, which adds `name = 1`.
 
 **ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, trigonometric and
 hyperbolic functions and their inverses, exp and logs, roots, Γ, x!, erf, erfc, |x|, sign, max, min, floor,
-ceil, round, mod, atan2, constants π, e, τ and the Euler–Mascheroni γ; a γ = … line of your own replaces it); a click inserts it into the line being edited (`math/catalog.ts`).
+ceil, round, mod, atan2, constants π, e, τ and the Euler–Mascheroni γ; each can be turned off with the sliders button over the list, under **Built-in constants**, and its letter is then a name of your own); a click inserts it into the line being edited (`math/catalog.ts`).
 
 ## Views
 

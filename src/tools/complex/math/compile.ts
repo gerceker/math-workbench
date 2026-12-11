@@ -9,6 +9,7 @@
 //   z = cos(t)+i sin(t)  parametric curve   -> also z(s) = …, or a bare expression in t
 //   y = Re(ζ(x))      real graph            -> x is a real number here; drawn where y is real
 import { ComputeEngine } from '@cortex-js/compute-engine';
+import type { ConstantId } from '../../../shared/constants';
 import Complex from 'complex.js';
 import { erf, erfc, factorial, gamma, zeta } from './special';
 
@@ -44,6 +45,16 @@ const CONSTANTS: Record<string, Complex> = {
   tau: new Complex(2 * Math.PI, 0), // τ = 2π
 };
 const RESERVED = new Set(['i', 'e', 'z', 'x', 'y', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau']);
+// The constants that can be turned off in the settings (shared/constants.ts), by the names they are
+// read as; off, Compute Engine's names become plain ones (Pi → pi), names for the user to define.
+const CONSTANT_ID: Record<string, ConstantId> = { e: 'e', ExponentialE: 'e', Pi: 'pi', EulerGamma: 'gamma', tau: 'tau' };
+const PLAIN: Record<string, string> = { Pi: 'pi', ExponentialE: 'e', EulerGamma: 'gamma' };
+/** The constants turned off, for the compileProgram call under way (and the parsing it does). */
+let constantsOff: ReadonlySet<string> = new Set();
+const isOff = (name: string) => name in CONSTANT_ID && constantsOff.has(CONSTANT_ID[name]);
+const constantOf = (name: string) => (isOff(name) ? undefined : CONSTANTS[name]);
+const withNames = (j: Json): Json =>
+  typeof j === 'string' ? (isOff(j) && PLAIN[j] ? PLAIN[j] : j) : Array.isArray(j) ? j.map(withNames) : j;
 // The input variables: z, and its parts x = Re z, y = Im z (so z = x + iy).
 const INPUT_ERRORS: Record<string, string> = {
   z: 'z is the input variable and can’t be redefined',
@@ -196,7 +207,7 @@ function parse(latex: string): Json {
   const json = ce.parse(latex, { canonical: false }).json;
   const err = findError(json);
   if (err) throw new Error(err);
-  return json;
+  return constantsOff.size ? withNames(json) : json;
 }
 function findError(j: Json): string | null {
   if (!isArr(j)) return null;
@@ -332,7 +343,8 @@ function opLine(latex: string): { op: 'div' | 'curl'; head: string; arg: string 
   return { op, head: m[1], arg: m[6].trim() };
 }
 
-export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[] = []): LineResult[] {
+export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[] = [], off: readonly string[] = []): LineResult[] {
+  constantsOff = new Set(off);
   type Line = { latex: string; index: number; empty?: boolean; error?: string; def?: Def; op?: { op: 'div' | 'curl'; head: string } };
   const lines: Line[] = latexes.map((l, index) => {
     const latex = normalizeLatex(l), o = opLine(latex);
@@ -369,9 +381,10 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       L.error = `“${d.name === 'Gamma' ? 'Γ' : 'ζ'}” is a built-in function`;
       continue;
     }
-    if (RESERVED.has(d.name)) {
+    if (RESERVED.has(d.name) && !isOff(d.name)) {
       const shown: Record<string, string> = { Pi: 'π', EulerGamma: 'γ', tau: 'τ', ImaginaryUnit: 'i', ExponentialE: 'e' };
-      L.error = INPUT_ERRORS[d.name] ?? `“${shown[d.name] ?? d.name}” is a built-in constant`;
+      const own = d.name in CONSTANT_ID ? ': turn it off in the settings to use it as a name' : '';
+      L.error = INPUT_ERRORS[d.name] ?? `“${shown[d.name] ?? d.name}” is a built-in constant${own}`;
       continue;
     }
     if (d.kind === 'func' && new Set(d.params).size !== d.params.length) { L.error = 'Parameter names must differ'; continue; }
@@ -449,7 +462,8 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     if (name === 'z') return { fn: (env) => env.z, z: true, local: false };
     if (name === 'x') return { fn: (env) => new Complex(env.z.re, 0), z: true, local: false };
     if (name === 'y') return { fn: (env) => new Complex(env.z.im, 0), z: true, local: false };
-    if (CONSTANTS[name]) return K(CONSTANTS[name]);
+    const c = constantOf(name);
+    if (c) return K(c);
     if (vars.has(name)) return compileVar(name);
     if (name === OUTPUT) throw new Error('w is the output variable, so it can’t be used inside an expression');
     if (funcs.has(name)) throw new Error(`${name} is a function: write ${name}(…)`);
@@ -829,7 +843,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
   // Numbers and i, π, e only (no names): such a value can be dragged on the plane.
   const isConstant = (e: Json): boolean =>
     typeof e === 'number' ? true
-      : typeof e === 'string' ? ['i', 'e', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau'].includes(e)
+      : typeof e === 'string' ? ['i', 'e', 'Pi', 'ImaginaryUnit', 'ExponentialE', 'EulerGamma', 'tau'].includes(e) && !isOff(e)
       : Array.isArray(e) ? e.slice(1).every(isConstant)
       : typeof e === 'object' && e !== null && 'num' in e;
 
@@ -914,12 +928,12 @@ class UndefinedName extends Error {
   }
 }
 
-const GREEK = ['alpha', 'beta', 'delta', 'epsilon', 'varepsilon', 'eta', 'theta', 'vartheta', 'iota', 'kappa', 'lambda', 'mu',
-  'nu', 'xi', 'omicron', 'rho', 'sigma', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega',
+const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'eta', 'theta', 'vartheta', 'iota', 'kappa', 'lambda', 'mu',
+  'nu', 'xi', 'omicron', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega',
   'Delta', 'Theta', 'Lambda', 'Xi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega'];
 const GREEK_CHAR: Record<string, string> = {
-  alpha: 'α', beta: 'β', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', eta: 'η', theta: 'θ', vartheta: 'ϑ', iota: 'ι',
-  kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', rho: 'ρ', sigma: 'σ', upsilon: 'υ', phi: 'φ',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', eta: 'η', theta: 'θ', vartheta: 'ϑ', iota: 'ι',
+  kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ',
   varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Sigma: 'Σ',
   Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
 };

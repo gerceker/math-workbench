@@ -36,6 +36,8 @@ export type Settings = {
   wCenterX: number; // z → w mode: centre and half-width of the w plane (the z plane uses centerX/Y, range)
   wCenterY: number;
   wRange: number;
+  /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
+  constantsOff: string[];
 };
 
 // 'txy': (t, x(t), y(t)), the t axis runs across and the complex plane stands upright.
@@ -81,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true,
   arrowDensity: 24, arrowScale: false, polya: false, vectorStyle: 'arrows', centerX: 0, centerY: 0,
   tMin: 0, tMax: 2 * Math.PI, paramOrder: 'txy', curveShadow: true, curveShadowX: true, curveShadowY: true,
-  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3,
+  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [],
 };
 
 export const useStore = create<State>()(

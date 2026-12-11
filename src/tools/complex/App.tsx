@@ -31,14 +31,15 @@ export default function App() {
   const filled = filledRows.map((r) => r.latex);
   const filledKey = filled.join('\u0000');
   // Contour integrals ∫_b need each curve's t interval; only then do the intervals matter here.
+  const constantsOff = useStore((s) => s.settings.constantsOff);
   const hasIntegral = filled.some((l) => /\\o?int/.test(l));
   const tRanges = filledRows.map((r) => ({ tMin: r.tMin ?? defTMin, tMax: r.tMax ?? defTMax }));
   const rangesKey = hasIntegral ? tRanges.map((r) => `${r.tMin},${r.tMax}`).join(';') : '';
   const compiled = useMemo(
-    () => compileProgram(filledKey ? filledKey.split('\u0000') : [], tRanges),
+    () => compileProgram(filledKey ? filledKey.split('\u0000') : [], tRanges, constantsOff),
     // tRanges is described by rangesKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filledKey, rangesKey]
+    [filledKey, rangesKey, constantsOff]
   );
 
   // Keep each plot's function identical while neither its own line nor any definition changed,

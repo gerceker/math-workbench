@@ -28,7 +28,8 @@ export default function App() {
 
   // Compile only when the text of the lines changes (not on focus or hide).
   const key = rows.map((r) => r.latex).join('\u0000');
-  const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000')), [key]);
+  const constantsOff = useStore((s) => s.settings.constantsOff);
+  const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000'), constantsOff), [key, constantsOff]);
 
   // Names that hold vectors are written bold with an arrow (and others plain) in every line, the one
   // being typed in too (its caret stays put: see caretKey in the Sidebar).

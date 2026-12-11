@@ -34,11 +34,13 @@ export type Settings = {
   /** The parameter interval of a curve that has none of its own. */
   tMin: number;
   tMax: number;
+  /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
+  constantsOff: string[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
-  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI,
+  centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI, constantsOff: [],
 };
 
 type State = {

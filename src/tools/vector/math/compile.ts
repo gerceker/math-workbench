@@ -1,4 +1,6 @@
 import { ComputeEngine } from '@cortex-js/compute-engine';
+import type { ConstantId } from '../../../shared/constants';
+import { GREEK as GREEK_CHAR } from '../../../shared/shortcuts';
 import { EULER_GAMMA, erf, erfc, gamma } from './special';
 
 // The expression list of the vector field tool, compiled to plain JavaScript functions of x, y, z.
@@ -54,10 +56,22 @@ const head = (j: Json) => (isArr(j) ? j[0] : null);
 
 // Names Compute Engine gives a meaning the user did not mean here.
 const RENAME: Record<string, string> = { CatalanConstant: 'G', GoldenRatio: 'phi', EulerGamma: 'gamma' };
+// The constants that can be turned off in the settings (shared/constants.ts), by the names they are
+// read as; off, they are plain names (Pi → pi) for the user to define.
+const CONSTANT_ID: Record<string, ConstantId> = { Pi: 'pi', Pi2: 'pi', ExponentialE: 'e', e: 'e', gamma: 'gamma', tau: 'tau' };
+const PLAIN: Record<string, string> = { Pi: 'pi', ExponentialE: 'e' };
+/** The constants turned off, for the compileProgram call under way. */
+let constantsOff: ReadonlySet<string> = new Set();
+const isOff = (name: string) => name in CONSTANT_ID && constantsOff.has(CONSTANT_ID[name]);
+/** Whether a name is a constant that is on (π, e, γ, τ): then it can't be defined. */
+const isConstant = (name: string) => name in CONSTANT_ID && !isOff(name);
 
 /** The name a node stands for: a, F, F_1, \vec F, x_{12}, α. Null if it is not a plain name. */
 function nameOf(j: Json): string | null {
-  if (typeof j === 'string') return RENAME[j] ?? j;
+  if (typeof j === 'string') {
+    const n = RENAME[j] ?? j;
+    return isOff(n) ? PLAIN[n] ?? n : n;
+  }
   if (head(j) === 'OverVector' && isArr(j) && j.length === 2) return nameOf(j[1]);
   if (head(j) === 'At' && isArr(j) && j.length === 3) {
     const b = nameOf(j[1]), s = j[2];
@@ -349,7 +363,8 @@ const readable = (e: unknown) =>
   e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || !(e instanceof Error)
     ? "This line can't be read" : e.message;
 
-export function compileProgram(latexes: string[]): LineResult[] {
+export function compileProgram(latexes: string[], off: readonly string[] = []): LineResult[] {
+  constantsOff = new Set(off);
   type Line = { index: number; latex: string; empty?: boolean; error?: string; def?: Def };
   const lines: Line[] = latexes.map((l, index) => ({ index, latex: normalize(l) }));
   for (const L of lines) {
@@ -376,6 +391,11 @@ export function compileProgram(latexes: string[]): LineResult[] {
     const d = L.def;
     if (!d || L.error || d.kind === 'expr') continue;
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
+    if (isConstant(d.name)) {
+      const shown: Record<string, string> = { Pi: 'π', Pi2: 'π', ExponentialE: 'e', gamma: 'γ', tau: 'τ' };
+      L.error = `${shown[d.name] ?? d.name} is a built-in constant: turn it off in the settings to use it as a name`;
+      continue;
+    }
     // One name, one line: a second F(x, y) = … would quietly replace the first.
     if (vars.has(d.name) || funcs.has(d.name) || vecLines.has(d.name) || curveNames.has(d.name)) { L.error = `${d.name} is defined twice`; continue; }
     if (d.kind === 'func' && components(d.expr, undefined, funcLines)) {
@@ -474,10 +494,10 @@ export function compileProgram(latexes: string[]): LineResult[] {
       if (n === 'x') return (e) => e.x;
       if (n === 'y') return (e) => e.y;
       if (n === 'z') return (e) => e.z;
-      if (n in CONST) { const v = CONST[n]; return () => v; }
+      if (n in CONST && !isOff(n)) { const v = CONST[n]; return () => v; }
       if (vars.has(n)) return compileVar(n);
-      // γ is the Euler–Mascheroni constant, unless the list defines its own γ = …
-      if (n === 'gamma') return () => EULER_GAMMA;
+      // γ is the Euler–Mascheroni constant, unless it is turned off in the settings.
+      if (n === 'gamma' && !isOff(n)) return () => EULER_GAMMA;
       if (vecLines.has(n)) throw new Error(`${n} is a vector: |${n}| is its length`);
       if (curveNames.has(n)) throw new Error(`${n} is a curve: use its components here`);
       if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
@@ -802,8 +822,8 @@ export function compileProgram(latexes: string[]): LineResult[] {
         }
       }
       assumed.clear(); varCache.clear(); funcCache.clear();
-      const missing = names.map((n) => ({ name: n, latex: nameLatex(n), label: prettyName(n) }));
-      const shown = names.map((n) => `“${n}”`);
+      const missing = names.map((n) => ({ name: n, latex: nameLatex(n), label: nameLabel(n) }));
+      const shown = names.map((n) => `“${nameLabel(n)}”`);
       const error = shown.length === 1 ? `${shown[0]} is not defined`
         : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]} are not defined`;
       return { kind: 'error', error, missing };
@@ -812,8 +832,14 @@ export function compileProgram(latexes: string[]): LineResult[] {
 }
 
 const GREEK = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu',
-  'nu', 'xi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega']);
+  'nu', 'xi', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega']);
 /** The LaTeX of a name, for “name = 1” lines: a_1 -> a_{1}, alpha -> \alpha. */
+/** A name as text: alpha -> α, F_1 -> F₁. */
+function nameLabel(name: string) {
+  const m = /^([A-Za-z]+)(_.+)?$/.exec(name);
+  return prettyName(m ? (GREEK_CHAR[m[1]] ?? m[1]) + (m[2] ?? '') : name);
+}
+
 function nameLatex(name: string) {
   const m = /^([A-Za-z]+)(?:_(.+))?$/.exec(name);
   if (!m) return name;

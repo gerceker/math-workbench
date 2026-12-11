@@ -106,7 +106,8 @@ saved with the line and doesn't shift the colours of the others.
 
 Write functions of `z`, of its parts `x` = Re z and `y` = Im z, or mix them: `w = x^2 + iy + z^2`. Built-in constants:
 `i`, `e`, `π` (`\pi`), `τ` (`\tau` = 2π, also accepted in the t-range boxes as `tau`) and `γ` (`\gamma`, the
-Euler–Mascheroni constant 0.5772156649…).
+Euler–Mascheroni constant 0.5772156649…). Each but `i` can be turned off in the settings (the sliders button over
+the list), under **Built-in constants**: its letter is then a name of your own (`τ = 2`).
 
 Derivatives come in two notations: `\frac{d}{dz}(…)` (type `d/dz`), also `\frac{d^2}{dz^2}` and `\frac{df}{dz}`,
 and primes on a function: `f'(z)`, `f''(z)` for one you defined, or a built-in such as `\sin'(z)`, `\zeta'(z)`,

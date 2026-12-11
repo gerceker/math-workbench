@@ -1,5 +1,6 @@
 import { useStore, type Settings } from '../store';
 import { MODES } from '../modes';
+import { ConstantsSettings } from '../../../shared/ConstantsSettings';
 
 export function SettingsPanel() {
   const s = useStore((st) => st.settings);
@@ -50,6 +51,7 @@ export function SettingsPanel() {
         {vector && s.vectorStyle === 'arrows' && <Toggle label="Arrow length ∝ |w|" on={s.arrowScale} onChange={(v) => set({ arrowScale: v })} />}
         {vector && <Toggle label="Pólya field (conj f)" on={s.polya} onChange={(v) => set({ polya: v })} />}
       </div>
+      <ConstantsSettings off={s.constantsOff} onChange={(constantsOff) => set({ constantsOff })} />
     </div>
   );
 }

@@ -99,7 +99,7 @@ export const CATALOG: CatalogGroup[] = [
       item('\\pi', '\\pi', 'pi'),
       item('e', 'e', 'Euler’s number'),
       item('\\tau', '\\tau', 'tau, τ = 2π'),
-      item('\\gamma', '\\gamma', 'Euler–Mascheroni constant γ ≈ 0.5772 (unless you define your own γ)'),
+      item('\\gamma', '\\gamma', 'Euler–Mascheroni constant γ ≈ 0.5772 (turn it off in the settings to use γ as a name)'),
     ],
   },
 ];

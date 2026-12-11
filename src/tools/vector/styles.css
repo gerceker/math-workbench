@@ -44,6 +44,9 @@
 .vf-btn:hover { border-color: var(--line-strong); }
 .vf-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .vf-btn.vf-icon { width: 30px; padding: 0; justify-content: center; color: var(--muted); }
+.vf-btn.vf-icon.on { color: var(--accent-ink); }
+/* The settings under the list's header (the sliders button). */
+.vf-settings { margin: 0 16px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 
 .vf-cards { flex: 1; overflow-y: auto; padding: 2px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .vf-card {

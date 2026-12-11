@@ -7,6 +7,7 @@ import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
 import { fmtT, parseT } from '../../shared/tvalue';
 import { FunctionsPanel } from '../../shared/FunctionsPanel';
+import { ConstantsSettings } from '../../shared/ConstantsSettings';
 import { CATALOG } from './math/catalog';
 import { plainVectors } from './math/decorate';
 
@@ -31,6 +32,8 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
   const { insertAfter, clearAll } = useStore.getState();
   const [showFunctions, setShowFunctions] = useState(false);
   const closeFunctions = useCallback(() => setShowFunctions(false), []);
+  const [showSettings, setShowSettings] = useState(false);
+  const constantsOff = useStore((s) => s.settings.constantsOff);
   return (
     <aside className="vf-sidebar">
       <div className="vf-side-head">
@@ -50,6 +53,17 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           >
             <span className="fn-icon">ƒ</span> Functions
           </button>
+          <button
+            className={`vf-btn vf-icon ${showSettings ? 'on' : ''}`}
+            onClick={() => setShowSettings((v) => !v)}
+            title="Settings"
+            aria-label="Settings"
+            aria-expanded={showSettings}
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" />
+            </svg>
+          </button>
           <button className="vf-btn vf-icon" onClick={clearAll} title="Clear the list" aria-label="Clear the list">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
@@ -58,6 +72,11 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
         </div>
       </div>
       {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
+      {showSettings && (
+        <div className="vf-settings">
+          <ConstantsSettings off={constantsOff} onChange={(off) => useStore.getState().setSettings({ constantsOff: off })} />
+        </div>
+      )}
       <div className="vf-cards">
         {rows.map((r, i) => (
           <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} />
