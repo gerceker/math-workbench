@@ -344,6 +344,11 @@ const INVERSE: Record<string, string> = {
 };
 const CONST: Record<string, number> = { Pi: Math.PI, ExponentialE: Math.E, e: Math.E, Pi2: 2 * Math.PI, tau: 2 * Math.PI };
 
+/** An error for the user: a slip in the program itself (reading a property of undefined…) is not theirs to fix. */
+const readable = (e: unknown) =>
+  e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || !(e instanceof Error)
+    ? "This line can't be read" : e.message;
+
 export function compileProgram(latexes: string[]): LineResult[] {
   type Line = { index: number; latex: string; empty?: boolean; error?: string; def?: Def };
   const lines: Line[] = latexes.map((l, index) => ({ index, latex: normalize(l) }));
@@ -351,7 +356,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
     if (!L.latex) { L.empty = true; continue; }
     try { L.def = parseLine(L.latex); } catch (e) {
       // Empty slots still to fill (from the Functions panel: □ × □) are what is wrong.
-      L.error = /\\placeholder/.test(latexes[L.index]) ? 'Something is missing' : (e as Error).message;
+      L.error = /\\placeholder/.test(latexes[L.index]) ? 'Something is missing' : readable(e);
     }
   }
 
@@ -371,6 +376,8 @@ export function compileProgram(latexes: string[]): LineResult[] {
     const d = L.def;
     if (!d || L.error || d.kind === 'expr') continue;
     if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
+    // One name, one line: a second F(x, y) = … would quietly replace the first.
+    if (vars.has(d.name) || funcs.has(d.name) || vecLines.has(d.name) || curveNames.has(d.name)) { L.error = `${d.name} is defined twice`; continue; }
     if (d.kind === 'func' && components(d.expr, undefined, funcLines)) {
       if (d.params.length === 1 && !AXES.has(d.params[0])) { curveParam.set(L, d.params[0]); curveNames.add(d.name); continue; }
       if (!d.params.every((p) => AXES.has(p))) { L.error = 'A field takes the coordinates, F(x, y) or F(x, y, z); a curve one parameter, r(t)'; continue; }
@@ -378,7 +385,6 @@ export function compileProgram(latexes: string[]): LineResult[] {
       continue;
     }
     const map = d.kind === 'assign' ? vars : funcs;
-    if (map.has(d.name) || (d.kind === 'assign' ? funcs : vars).has(d.name)) { L.error = `${d.name} is defined twice`; continue; }
     if (WORD[d.name] || UNARY[d.name]) { L.error = `${d.name} is a built-in function`; continue; }
     map.set(d.name, L);
   }
@@ -784,7 +790,7 @@ export function compileProgram(latexes: string[]): LineResult[] {
     try {
       return build(L);
     } catch (e) {
-      if (!(e instanceof UndefinedName)) return { kind: 'error', error: (e as Error).message };
+      if (!(e instanceof UndefinedName)) return { kind: 'error', error: readable(e) };
       // Every undefined name of the line, not just the first: try again with them taken as 1.
       const names = [e.name];
       for (let k = 0; k < 12; k++) {
