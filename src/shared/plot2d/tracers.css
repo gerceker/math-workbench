@@ -15,9 +15,13 @@
 .tracer-bar .tracer-speed { font: 11.5px var(--mono); }
 .tracer-count { font: 10.5px var(--mono); color: var(--faint); padding: 0 6px 0 2px; }
 .tracer-hint { padding: 6px 12px; color: var(--muted); }
-/* Phones: the colour legend takes the bottom left, so the bar goes to the right. */
+.tracer-bar .tracer-clear { gap: 5px; padding: 0 9px; margin-left: 2px; border: 1px solid var(--line); color: var(--text); }
+.tracer-bar .tracer-clear:hover { border-color: var(--accent); }
+/* Phones: the colour legend takes the bottom left, so the bar goes to the right, just above it. */
 @media (max-width: 640px) {
-  .tracer-bar { left: auto; right: 8px; bottom: 8px; transform: none; }
+  .tracer-bar { left: auto; right: 8px; bottom: 66px; transform: none; }
   .tracer-bar button { min-width: 26px; padding: 0 4px; }
   .tracer-t { min-width: 52px; }
+  .tracer-wide { display: none; }
+  .tracer-bar .tracer-clear { padding: 0 7px; }
 }

@@ -220,8 +220,9 @@ export function TracerBar() {
       <button type="button" onClick={restart} title="Back to where they were dropped" aria-label="Restart">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
       </button>
-      <button type="button" onClick={clear} title="Remove the points" aria-label="Remove the points">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      <button type="button" className="tracer-clear" onClick={clear} title="Remove every dropped point">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        Clear<span className="tracer-wide"> points</span>
       </button>
       <span className="tracer-count" title={`${seeds.length} point${seeds.length === 1 ? '' : 's'}`}>{seeds.length}</span>
     </div>
