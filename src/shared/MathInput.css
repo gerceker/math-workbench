@@ -15,16 +15,13 @@ math-field:focus-within { outline: none; }
 math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
 math-field::part(content) { padding: 0; }
 
-/* The Greek letter offered for the letters just typed (pi → π): Enter takes it, Esc keeps the letters. */
+/* The Greek letter offered for the letters just typed (pi → π): Enter or a click takes it. */
 .math-suggest {
-  position: fixed; z-index: 60; display: flex; align-items: center; gap: 8px;
-  padding: 4px 9px 4px 7px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--card); color: var(--text); box-shadow: var(--shadow);
-  font: 12px var(--ui); pointer-events: none; white-space: nowrap;
+  position: fixed; z-index: 60; display: flex; align-items: center; gap: 5px;
+  padding: 3px 6px 3px 8px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(20, 24, 36, 0.12);
+  font: 12px var(--ui); cursor: pointer;
 }
-.math-suggest-glyph { font: 20px/1 'Times New Roman', serif; font-style: italic; min-width: 14px; text-align: center; color: var(--accent-ink); }
-.math-suggest-keys { color: var(--muted); }
-.math-suggest kbd {
-  font: 10.5px var(--mono); padding: 1px 4px; border-radius: 4px; border: 1px solid var(--line-strong);
-  background: var(--panel); color: var(--text);
-}
+.math-suggest:hover { border-color: var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--card); }
+.math-suggest-glyph { font: 20px/1 'Times New Roman', serif; font-style: italic; min-width: 12px; text-align: center; color: var(--accent-ink); }
+.math-suggest-enter { font-size: 11px; line-height: 1; color: var(--faint); }

@@ -130,11 +130,22 @@ export function MathInput(props: Props) {
   const mfRef = useRef<MathfieldElement | null>(null);
   const cb = useRef(props);
   cb.current = props;
-  // A Greek letter offered for the letters just typed (pi → π): Enter takes it, Esc or anything
-  // else typed leaves the letters.
+  // A Greek letter offered for the letters just typed (pi → π), in a bubble: Enter or a click takes
+  // it; Esc or anything else typed leaves the letters.
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const sugRef = useRef<Suggestion | null>(null);
   sugRef.current = suggestion;
+  /** Put the suggested letter in place of its letters (Enter, or a click on the bubble). */
+  const accept = (sug: Suggestion) => {
+    const mf = mfRef.current;
+    if (!mf) return;
+    setSuggestion(null);
+    mf.selection = { ranges: [[sug.start, sug.end]], direction: 'forward' };
+    mf.insert(`\\${sug.word}`, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
+    cb.current.onChange(mf.value);
+  };
+  const acceptRef = useRef(accept);
+  acceptRef.current = accept;
 
   useEffect(() => {
     const mf = new MathfieldElement();
@@ -167,10 +178,7 @@ export function MathInput(props: Props) {
         if (sug && (e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           e.stopPropagation();
-          setSuggestion(null);
-          mf.selection = { ranges: [[sug.start, sug.end]], direction: 'forward' };
-          mf.insert(`\\${sug.word}`, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
-          cb.current.onChange(mf.value);
+          acceptRef.current(sug);
           return;
         }
         if (sug && e.key === 'Escape') {
@@ -293,10 +301,17 @@ export function MathInput(props: Props) {
     <>
       <div className="math-host" ref={host} />
       {suggestion && createPortal(
-        <div className="math-suggest" style={{ left: suggestion.x, top: suggestion.y }} role="status">
+        <button
+          type="button"
+          className="math-suggest"
+          style={{ left: suggestion.x, top: suggestion.y }}
+          title={`\\${suggestion.word}`}
+          // mousedown, so the line keeps the focus (a click would blur it first and close the bubble).
+          onMouseDown={(e) => { e.preventDefault(); accept(suggestion); }}
+        >
           <span className="math-suggest-glyph">{GREEK[suggestion.word]}</span>
-          <span className="math-suggest-keys"><kbd>Enter</kbd> {GREEK[suggestion.word]} · <kbd>Esc</kbd> {suggestion.word.split('').join(' ')}</span>
-        </div>,
+          <span className="math-suggest-enter" aria-label="Enter">⏎</span>
+        </button>,
         document.body
       )}
     </>
