@@ -123,6 +123,26 @@ function greekBefore(mf: MathfieldElement, words: Set<string>) {
 
 type Suggestion = { word: string; start: number; end: number; x: number; y: number; above: boolean };
 
+/** Whether the caret is at the end of a bracket MathLive is still waiting to close ( \left( … with the )
+ *  not typed yet), where Space would close it. Reads MathLive's model; false if that changes. */
+function inOpenFence(mf: MathfieldElement) {
+  type Atom = { type?: string; rightDelim?: string; parent?: Atom; isLastSibling?: boolean };
+  const model = (mf as unknown as { _mathfield?: { model?: { position: number; at: (i: number) => Atom | undefined } } })._mathfield?.model;
+  const atom = model?.at(model.position);
+  const parent = atom?.parent;
+  return !!atom && atom.isLastSibling === true && parent?.type === 'leftright' && parent.rightDelim === '?';
+}
+
+/** Whether the text before the caret has a plain bracket (typed alone, not a \left…\right pair) still
+ *  open: `open` is ( or [. */
+function unclosed(prefix: string, open: '(' | '[') {
+  const plain = prefix.replace(/\\(left|right)\s*(\\[a-zA-Z]+|\\[{}|]|[^\s\\])/g, '');
+  const close = open === '(' ? ')' : ']';
+  let depth = 0;
+  for (const c of plain) { if (c === open) depth++; else if (c === close && depth > 0) depth--; }
+  return depth > 0;
+}
+
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 export function MathInput(props: Props) {
@@ -202,6 +222,22 @@ export function MathInput(props: Props) {
             mf.executeCommand(['insert', r]);
             return;
           }
+        }
+        if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && inOpenFence(mf)) {
+          // Space inside a bracket still open, (cos| : MathLive closes the bracket and steps out of it,
+          // so (cos x) came out as (cos)x). Spaces mean nothing here: it does nothing instead.
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if ((e.key === ')' || e.key === ']') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed
+          && unclosed(mf.getValue(0, mf.position, 'latex'), e.key === ')' ? '(' : '[')) {
+          // Closing a bracket typed alone (below): a plain one. MathLive's smart fence would make a pair
+          // of its own with an invisible left side, (\left.cos x\right), which reads as two ( and one ).
+          e.preventDefault();
+          e.stopPropagation();
+          mf.executeCommand(['insert', e.key]);
+          return;
         }
         if ((e.key === '(' || e.key === '[') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed && mf.position < mf.lastOffset) {
           // Typed before something (F|= … → F(x, y) = …): MathLive's smart fence would put the rest

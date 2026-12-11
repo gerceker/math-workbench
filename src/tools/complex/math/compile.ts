@@ -10,6 +10,7 @@
 //   y = Re(ζ(x))      real graph            -> x is a real number here; drawn where y is real
 import { ComputeEngine } from '@cortex-js/compute-engine';
 import type { ConstantId } from '../../../shared/constants';
+import { openFences } from '../../../shared/latex';
 import Complex from 'complex.js';
 import { erf, erfc, factorial, gamma, zeta } from './special';
 
@@ -194,7 +195,7 @@ const isArr = (j: Json): j is Json[] => Array.isArray(j);
 const head = (j: Json) => (isArr(j) ? j[0] : undefined);
 
 function normalizeLatex(s: string) {
-  return s
+  return openFences(s)
     .replace(/\\left\\vert|\\left\\lvert|\\lvert/g, '\\left|')
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')

@@ -1,5 +1,6 @@
 import { ComputeEngine } from '@cortex-js/compute-engine';
 import type { ConstantId } from '../../../shared/constants';
+import { openFences } from '../../../shared/latex';
 import { GREEK as GREEK_CHAR } from '../../../shared/shortcuts';
 import { EULER_GAMMA, erf, erfc, gamma } from './special';
 
@@ -256,7 +257,7 @@ type Def =
   | { kind: 'func'; name: string; params: string[]; expr: Json };
 
 function normalize(latex: string) {
-  return latex
+  return openFences(latex)
     .replace(/\\left\\vert|\\left\\lvert|\\lvert/g, '\\left|')
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')
