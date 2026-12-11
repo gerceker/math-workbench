@@ -134,16 +134,17 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version]}
+        deps={[fields, curves, vectors, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
         drawUnder={(g, v) => {
           if (!fields.length) return;
-          const scaleH = magnitudeScale(fields, v, z0);
+          const scaleH = settings.colorAuto ? magnitudeScale(fields, v, z0) : settings.colorMax;
           if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
+          if (settings.colorAuto) queueMicrotask(() => useStore.getState().setAutoColorMax(scaleH));
           if (flow) return; // the particles are drawn by the flow layer below
           if (streams) {
             const f = fields[0];
             const dpr = g.getTransform().a || 1;
-            const look = `${v.w}|${v.h}|${settings.density2d}|${dpr}|${theme}|${z0}|${single ? 'mag' : f.color}`;
+            const look = `${v.w}|${v.h}|${settings.density2d}|${dpr}|${theme}|${z0}|${single ? 'mag' : f.color}|${scaleH}`;
             const view = `${v.scale}|${v.ox}|${v.oy}`;
             const c = cache.current;
             const same = !!c && c.fn === f.fn && c.look === look;

@@ -1,6 +1,7 @@
 import { useStore, type Settings } from '../store';
 import { MODES } from '../modes';
 import { ConstantsSettings } from '../../../shared/ConstantsSettings';
+import { Toggle, enterBlur } from '../../../shared/settings';
 
 export function SettingsPanel() {
   const s = useStore((st) => st.settings);
@@ -55,16 +56,3 @@ export function SettingsPanel() {
     </div>
   );
 }
-
-function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button className={`toggle ${on ? 'on' : ''}`} onClick={() => onChange(!on)}>
-      <span className="knob" />
-      {label}
-    </button>
-  );
-}
-
-const enterBlur = (e: React.KeyboardEvent<HTMLInputElement>) => {
-  if (e.key === 'Enter') e.currentTarget.blur();
-};

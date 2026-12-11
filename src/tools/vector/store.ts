@@ -36,17 +36,24 @@ export type Settings = {
   tMax: number;
   /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
   constantsOff: string[];
+  /** The colour scale of |F|: picked from what is in view (and so changing with zoom), or fixed at colorMax. */
+  colorAuto: boolean;
+  colorMax: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
   centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI, constantsOff: [],
+  colorAuto: true, colorMax: 1,
 };
 
 type State = {
   rows: Row[];
   focusId: string | null;
   settings: Settings;
+  /** The colour scale the plot picked from the view (colorAuto), shown in the settings. Not saved. */
+  autoColorMax: number;
+  setAutoColorMax: (v: number) => void;
   setLatex: (id: string, latex: string) => void;
   insertAfter: (id: string | null, latex?: string) => string;
   remove: (id: string) => void;
@@ -73,6 +80,8 @@ export const useStore = create<State>()(
       rows: withTrailing([row('F\\left(x,y\\right)=\\left(\\sin y,\\sin x\\right)')]),
       focusId: null,
       settings: DEFAULT_SETTINGS,
+      autoColorMax: 1,
+      setAutoColorMax: (v) => set((s) => (s.autoColorMax === v ? s : { autoColorMax: v })),
       setLatex: (id, latex) => set((s) => ({ rows: withTrailing(s.rows.map((r) => (r.id === id ? { ...r, latex } : r))) })),
       insertAfter: (id, latex = '') => {
         const r = row(latex);

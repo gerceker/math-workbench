@@ -88,6 +88,9 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
     H = (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * mag;
     return { out, H, cell };
   }, [fields, R, cx, cy, cz, n]); // eslint-disable-line
+  // The colour scale: the one picked from the box, or the fixed one of the settings.
+  const H = settings.colorAuto ? samples.H : settings.colorMax;
+  useEffect(() => { if (settings.colorAuto) useStore.getState().setAutoColorMax(samples.H); }, [settings.colorAuto, samples.H]);
 
   // Axis names at the ends of the axes that pass through the box; the box's bounds at its corners.
   const labels = useMemo<LabelItem[]>(() => {
@@ -131,17 +134,17 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         <ambientLight intensity={0.85} />
         <directionalLight position={[4, -6, 9]} intensity={1.7} />
         <directionalLight position={[-6, 5, -3]} intensity={0.45} />
-        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} />
+        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} />
         {flow
           ? fields[0] && (fields[0].dim === 3 || z0 !== null) && (
             <Flow3D
-              key={fields[0].key} field={fields[0]} center={[cx, cy, cz]} k={k} z0={z0} density={n} H={samples.H}
+              key={fields[0].key} field={fields[0]} center={[cx, cy, cz]} k={k} z0={z0} density={n} H={H}
               color={single ? null : fields[0].color} lut={SEQUENTIAL_LUT[theme]}
             />
           )
           : samples.out.map(({ f, pts, vec }) => (
             <Arrows
-              key={f.key} geometry={geometry} pts={pts} vec={vec} H={samples.H} cell={samples.cell}
+              key={f.key} geometry={geometry} pts={pts} vec={vec} H={H} cell={samples.cell}
               scaled={settings.scaled} color={single ? null : f.color} lut={SEQUENTIAL_LUT[theme]}
             />
           ))}
@@ -156,7 +159,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         {(single || (flow && fields.length > 0)) && (
           <div className="vf-legend-bar">
             <div className="bar" style={{ background: single ? sequentialCss(theme) : fields[0].color }} />
-            <div className="ticks"><span>0</span><span>|F| {fmtNum(samples.H)}</span></div>
+            <div className="ticks"><span>0</span><span>|F| {fmtNum(H)}</span></div>
           </div>
         )}
         {!single && fields.length > 0 && (
@@ -179,8 +182,9 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
   );
 }
 
-/** The box's edges, the parts of the axes inside it and a grid on the floor (scene units). */
-function Frame({ origin, color, axis, grid }: { origin: [number, number, number]; color: string; axis: string; grid: string }) {
+/** The box's edges, the parts of the axes inside it and a grid on the floor (scene units); without
+ *  `box` (Grid & frame off), the axes only. */
+function Frame({ origin, color, axis, grid, box }: { origin: [number, number, number]; color: string; axis: string; grid: string; box: boolean }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)), []);
   const [ox, oy, oz] = origin;
   const axes = useMemo(() => {
@@ -207,8 +211,8 @@ function Frame({ origin, color, axis, grid }: { origin: [number, number, number]
   useEffect(() => () => axes.dispose(), [axes]);
   return (
     <group>
-      <lineSegments geometry={floor}><lineBasicMaterial color={grid} /></lineSegments>
-      <lineSegments geometry={edges}><lineBasicMaterial color={color} /></lineSegments>
+      {box && <lineSegments geometry={floor}><lineBasicMaterial color={grid} /></lineSegments>}
+      {box && <lineSegments geometry={edges}><lineBasicMaterial color={color} /></lineSegments>}
       <lineSegments geometry={axes}><lineBasicMaterial color={axis} /></lineSegments>
     </group>
   );
@@ -351,7 +355,7 @@ function Arrows({ geometry, pts, vec, H, cell, scaled, color, lut }: {
 const TRAIL = 16; // points kept per particle (its trail)
 
 /** Particles for a density: more for a box than for a plane. */
-const flowCount = (density: number, dim: 2 | 3) => Math.round(Math.min(12000, Math.max(150, dim === 3 ? 2.6 * density ** 3 : 14 * density * density)));
+export const flowCount = (density: number, dim: 2 | 3) => Math.round(Math.min(12000, Math.max(150, dim === 3 ? 2.6 * density ** 3 : 14 * density * density)));
 
 /** Particles drifting along the field through the box (a 2D field: on the plane z = 0), each with
  *  a trail that fades out behind it; faster and brighter where |F| is larger. */

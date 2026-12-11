@@ -56,6 +56,11 @@ out in numbers (`a = (2, 1)`, `b = 2î − ĵ`, also with fractions) can be drag
 numbers can in the complex grapher: the line is rewritten in the same form, rounded for the zoom (a 3D
 vector keeps its z). One worked out from others (`c = 2b`) stays where it is; dragging there moves the view.
 
+The sliders button over the list opens the settings: the half-width of the view (2D) or of the box (3D),
+the colour scale of |F| (picked from what is in view while **Zoom scales colour** is on; a value typed in fixes
+it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
+and its floor grid), arrow length ∝ |F|, and the built-in constants.
+
 A name that holds a vector, a field or a curve is written bold with an arrow, **a⃗** (`\vec{\mathbf{a}}`),
 wherever it appears; other names stay plain. This happens as you type, in the line being edited too (the
 caret stays where it was). If a name stops being a vector (`a = 3`), the arrow comes off again.
@@ -120,5 +125,6 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
+| `SettingsPanel.tsx` | The settings under the list's header (view size, colour scale, density, grid, constants) |
 
 It uses the shared 2D view, streamlines, math input, colour maps and 3D labels from `src/shared/`.

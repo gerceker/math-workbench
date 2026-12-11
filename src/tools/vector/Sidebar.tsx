@@ -7,7 +7,7 @@ import { MathInput } from '../../shared/MathInput';
 import { fmtNum } from '../../shared/format';
 import { fmtT, parseT } from '../../shared/tvalue';
 import { FunctionsPanel } from '../../shared/FunctionsPanel';
-import { ConstantsSettings } from '../../shared/ConstantsSettings';
+import { SettingsPanel } from './SettingsPanel';
 import { CATALOG } from './math/catalog';
 import { plainVectors } from './math/decorate';
 
@@ -27,13 +27,12 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
 };
 
 /** The expression list: one field, value or function per line. */
-export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
+export function Sidebar({ results, colorOf, single, dim }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean; dim: 2 | 3 }) {
   const rows = useStore((s) => s.rows);
   const { insertAfter, clearAll } = useStore.getState();
   const [showFunctions, setShowFunctions] = useState(false);
   const closeFunctions = useCallback(() => setShowFunctions(false), []);
   const [showSettings, setShowSettings] = useState(false);
-  const constantsOff = useStore((s) => s.settings.constantsOff);
   return (
     <aside className="vf-sidebar">
       <div className="vf-side-head">
@@ -72,11 +71,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
         </div>
       </div>
       {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
-      {showSettings && (
-        <div className="vf-settings">
-          <ConstantsSettings off={constantsOff} onChange={(off) => useStore.getState().setSettings({ constantsOff: off })} />
-        </div>
-      )}
+      {showSettings && <SettingsPanel dim={dim} />}
       <div className="vf-cards">
         {rows.map((r, i) => (
           <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} />
