@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { MathfieldElement } from 'mathlive';
 import './MathInput.css';
+import type { CatalogGroup } from './catalog';
+import { grows, toolShortcuts, type Shortcut } from './shortcuts';
 
 // The on-screen math keyboard (touch screens) covers the bottom of the page: each tool's layout leaves
 // room for it (padding-bottom: var(--kb-h)), so the expression being typed stays in view.
@@ -23,9 +25,13 @@ type Props = {
   onBackspaceEmpty: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  /** Words that turn into commands as they are typed (e.g. erf → \\operatorname{erf}), on top of
-   *  MathLive's own; null turns one of MathLive's off. Read when the field is created. */
-  shortcuts?: Record<string, string | null | { value: string; after: string }>;
+  /** The tool's Functions panel: its functions are the words that turn into commands as they are
+   *  typed (erf → \\operatorname{erf}), besides Greek letters and `shortcuts` (see shortcuts.ts).
+   *  Read when the field is created. */
+  catalog?: CatalogGroup[];
+  /** The tool's own words that turn into commands (cross → ×); null turns one off. Read when the
+   *  field is created. */
+  shortcuts?: Record<string, Shortcut>;
   /** Commands of the tool's own, \\name -> how it is drawn. Each is one symbol in the line (the
    *  caret steps over it) and stays \\name in the value. Read when the field is created. */
   macros?: Record<string, string>;
@@ -169,12 +175,25 @@ export function MathInput(props: Props) {
       mf.setValue(cb.current.value, { silenceNotifications: true });
     }
     mf.menuItems = [];
-    // MathLive turns "in" into ∈ (set membership), which also flashes up on the way to typing
-    // "int"; nothing here uses sets, so drop it.
-    const shortcuts: Record<string, unknown> = { ...mf.inlineShortcuts, ...cb.current.shortcuts };
-    delete shortcuts.in;
-    for (const [k, v] of Object.entries(cb.current.shortcuts ?? {})) if (v === null) delete shortcuts[k];
+    const shortcuts = toolShortcuts(mf.inlineShortcuts, cb.current.catalog, cb.current.shortcuts);
     mf.inlineShortcuts = shortcuts as typeof mf.inlineShortcuts;
+    // A word that has turned into a symbol stays one. MathLive keeps the letters typed before it and
+    // matches the next keys against them too, so cross then h became cro + sh. Now the letters of the
+    // word go, unless a longer word starts with it (sin, sinh): then they count only as a whole.
+    mf.addEventListener('input', () => {
+      type Entry = { keystrokes: string[] };
+      const m = (mf as unknown as { _mathfield?: { undoManager?: { lastOp?: string }; inlineShortcutBuffer?: Entry[]; flushInlineShortcutBuffer?: () => void } })._mathfield;
+      const buffer = m?.inlineShortcutBuffer;
+      const last = buffer?.[buffer.length - 1];
+      if (m?.undoManager?.lastOp !== 'insert-shortcut' || !last || !Array.isArray(last.keystrokes)) return;
+      const keys = last.keystrokes;
+      let k = 0;
+      while (k < keys.length && !(keys.slice(k).join('') in shortcuts)) k++;
+      if (k === keys.length) return;
+      const word = keys.slice(k).join('');
+      if (!grows(word, shortcuts)) m.flushInlineShortcutBuffer?.();
+      else last.keystrokes = [...keys.slice(0, k), ...Array(keys.length - k - 1).fill(''), word];
+    });
     mfRef.current = mf;
     const id = cb.current.id;
     fields.set(id, mf);

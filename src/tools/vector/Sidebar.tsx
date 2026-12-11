@@ -16,21 +16,12 @@ const caretKey = (latex: string) => plainVectors(latex).replace(/\s+/g, '');
 // Each name written \vec{\mathbf{a}} takes two more caret offsets than a plain a (the body, and in it).
 const caretShift = (latex: string) => 2 * (latex.match(/\\vec\s*\{/g)?.length ?? 0);
 
-// Typing these words turns them into functions instead of a product of letters.
+// The tool's own words that turn into symbols as they are typed; the functions of its Functions panel
+// (CATALOG) and Greek letters do too (shared/shortcuts.ts).
 const SHORTCUTS: Record<string, string | null | { value: string; after: string }> = {
   // MathLive turns "xi" into ξ; here x i is x times the unit vector î (UNIT_SHORTCUTS). ξ is \xi.
   ...UNIT_SHORTCUTS,
-  atan2: '\\operatorname{atan2}',
-  sgn: '\\operatorname{sgn}',
-  sign: '\\operatorname{sign}',
-  max: '\\max',
-  min: '\\min',
-  floor: '\\operatorname{floor}',
-  ceil: '\\operatorname{ceil}',
-  Gamma: '\\Gamma',
-  erf: '\\operatorname{erf}',
-  erfc: '\\operatorname{erfc}',
-  // Products of vectors: * gives ·; × (MathLive's "times" is taken by t î) is typed "cross".
+  // Products of vectors: * gives ·; × is typed "cross".
   cross: '\\times',
 };
 
@@ -136,6 +127,7 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
           id={row.id}
           value={row.latex}
           focused={focused}
+          catalog={CATALOG}
           shortcuts={SHORTCUTS}
           macros={UNIT_MACROS}
           caretKey={caretKey}
