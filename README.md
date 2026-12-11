@@ -56,8 +56,9 @@ its card on the main page and in the footer while it is open (hover for what the
 | `beta` | Tested, but there are still things to test |
 | stable (the number alone) | Tested and in regular use |
 
-The number: PATCH for fixes, MINOR for new features, MAJOR for changes in how the tool is used or what
-it reads. A tool's stage moves on as it is tested, independently of its number.
+The number `x.y.z`: `z` goes up after bug fixes, `y` for new small features (and `z` goes back to 0), `x` for
+a major update with big new features (and `y` and `z` go back to 0). The stage changes only when the tool is
+declared ready for the next one, independently of its number.
 
 | Tool | Version |
 | --- | --- |
