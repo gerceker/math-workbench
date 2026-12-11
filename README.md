@@ -62,8 +62,8 @@ declared ready for the next one, independently of its number.
 
 | Tool | Version |
 | --- | --- |
-| Complex grapher | `beta-1.10.0` |
-| Vector fields | `alpha-0.10.2` |
+| Complex grapher | `beta-1.10.1` |
+| Vector fields | `alpha-0.10.3` |
 
 ## Deploy (GitHub Pages)
 

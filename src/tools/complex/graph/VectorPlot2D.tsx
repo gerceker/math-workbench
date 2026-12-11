@@ -4,7 +4,7 @@ import type { Settings } from '../store';
 import { useTheme } from '../../../shared/theme';
 import { SCENE } from '../theme';
 import { SEQUENTIAL_LUT, sequentialIndex } from '../modes';
-import { View2DCanvas, drawArrow } from './View2D';
+import { View2DCanvas, drawArrow, latticeK } from './View2D';
 import { drawGraphs, type GraphItem } from './RealPlot2D';
 import { drawCurveLines, drawNumbers, grabNumber, numberAt, useSampledCurves, type NumberItem } from './PlanePlot2D';
 import type { CurveItem } from './Parametric3D';
@@ -127,8 +127,8 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, o
         const R = settings.range, n = settings.arrowDensity;
         const cell = (2 * R) / n;
         // Arrows sit on a fixed lattice in the plane, so they slide with it when dragging.
-        const i0 = Math.floor(v.x0 / cell) - 1, i1 = Math.ceil(v.x1 / cell);
-        const j0 = Math.floor(v.y0 / cell) - 1, j1 = Math.ceil(v.y1 / cell);
+        const i0 = latticeK(Math.floor(v.x0 / cell) - 1), i1 = Math.ceil(v.x1 / cell);
+        const j0 = latticeK(Math.floor(v.y0 / cell) - 1), j1 = Math.ceil(v.y1 / cell);
         for (const p of plots) {
           for (let j = j0; j <= j1; j++) {
             const y = (j + 0.5) * cell;

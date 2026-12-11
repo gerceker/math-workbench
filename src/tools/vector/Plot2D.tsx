@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
 import { SEQUENTIAL_LUT, lutCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
-import { View2DCanvas, drawArrow, viewScale, type Grab, type View2D } from '../../shared/plot2d/View2D';
+import { View2DCanvas, drawArrow, latticeK, viewScale, type Grab, type View2D } from '../../shared/plot2d/View2D';
 import { vectorLatex } from './math/drag';
 import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
 import { FlowLayer } from '../../shared/plot2d/FlowLayer';
@@ -29,6 +29,9 @@ function planar(f: FieldItem, zSlice: number): Field2D {
     return ok;
   };
 }
+
+/** The 2D view's half-width stays in [10⁻⁴, 10⁵], zoomed or typed in. */
+export const clamp2d = (r: number) => Math.min(1e5, Math.max(1e-4, r));
 
 /** The colour scale for |F|, picked from the fields over the view (see magnitudeScale). */
 function fieldsScale(fields: FieldItem[], v: View2D, zSlice: number) {
@@ -73,7 +76,7 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
       const scale = viewScale(r.width, r.height, s.range);
       const px = s.centerX + (clientX - r.left - r.width / 2) / scale;
       const py = s.centerY - (clientY - r.top - r.height / 2) / scale;
-      const f = Math.min(1e5, Math.max(1e-4, s.range * factor)) / s.range;
+      const f = clamp2d(s.range * factor) / s.range;
       setSettings({ range: s.range * f, centerX: px - (px - s.centerX) * f, centerY: py - (py - s.centerY) * f });
     };
     const onWheel = (e: WheelEvent) => {
@@ -170,8 +173,8 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
           }
           // Arrows on a fixed lattice of the plane, so they slide with it when dragging.
           const n = settings.density2d, cell = (2 * settings.range) / n;
-          const i0 = Math.floor(v.x0 / cell) - 1, i1 = Math.ceil(v.x1 / cell);
-          const j0 = Math.floor(v.y0 / cell) - 1, j1 = Math.ceil(v.y1 / cell);
+          const i0 = latticeK(Math.floor(v.x0 / cell) - 1), i1 = Math.ceil(v.x1 / cell);
+          const j0 = latticeK(Math.floor(v.y0 / cell) - 1), j1 = Math.ceil(v.y1 / cell);
           const t: [number, number, number] = [0, 0, 0];
           // Several fields: each on the lattice shifted a little along the diagonal, with shorter
           // arrows, so they sit side by side instead of on top of each other.

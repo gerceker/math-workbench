@@ -302,11 +302,30 @@ type Def =
   | { kind: 'assign'; name: string; expr: Json; latexName: string }
   | { kind: 'func'; name: string; params: string[]; expr: Json };
 
+/** A list (a, b) where a number is needed: in a fraction (typed 1/x, y: the comma went into the
+ *  denominator), raised to a power, or with too many parts to be a field. */
+function listError(n: number) {
+  return n > 3 || n === 0 ? 'A field has 2 or 3 components: (u, v) or (u, v, w)'
+    : 'A list (a, b) is a vector, where a number is needed. Typed in a fraction? → leaves it';
+}
+
+/** What to say about things Compute Engine reads but this tool doesn't work out. */
+const UNSUPPORTED: Record<string, string> = {
+  Sum: 'Sums (Σ) are not supported yet', Product: 'Products (Π) are not supported yet',
+  Integrate: 'Integrals are not supported yet', D: 'Derivatives are not supported here: write them out',
+  Derivative: 'Derivatives are not supported here: write them out', Prime: "Primes (f') are not supported here",
+  OverHat: 'î, ĵ, k̂ are vectors: write the field as u î + v ĵ, not inside (u, v)',
+  OverBar: 'Bars (x̄) are not supported', Matrix: 'Write the field as (u, v), not as a matrix',
+  Binomial: 'Binomials are not supported yet', Limit: 'Limits are not supported',
+};
+
 function normalize(latex: string) {
   return openFences(latex)
     .replace(/\\left\\vert|\\left\\lvert|\\lvert/g, '\\left|')
     .replace(/\\right\\vert|\\right\\rvert|\\rvert/g, '\\right|')
     .replace(/\\placeholder\{\}/g, '')
+    // \mathrm{x}: the letter x (Compute Engine would read a name x_upright).
+    .replace(/\\(?:mathrm|mathit|text)\{\s*([a-zA-Z])\s*\}/g, '$1')
     // MathLive writes a one-character subscript bare, a_1; Compute Engine would read all that follows
     // as the subscript (a_{1 = (1, 1)}).
     .replace(/_\s*([a-zA-Z0-9]|\\[a-zA-Z]+)/g, '_{$1}')
@@ -556,6 +575,8 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (n === CROSS) throw new Error('× goes between two vectors: a × b');
       if (CALC.has(n)) throw new Error(`${n} takes a field: ${n}(F)`);
+      if (/Infinity$/.test(n)) throw new Error('∞ is not a number a field can take: write a large number instead');
+      if (n.startsWith("'")) throw new Error("Text can't be part of a field");
       if (assumed.has(n)) return () => 1;
       throw new UndefinedName(n);
     }
@@ -566,7 +587,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     switch (h) {
       case 'Delimiter': {
         const items = delimited(j);
-        if (items.length !== 1) throw new Error('A list (a, b) is only a field: F = (u, v)');
+        if (items.length !== 1) throw new Error(listError(items.length));
         return node(items[0], params);
       }
       case 'Add': { const fs = args.map((a) => node(a, params)); return (e) => { let s = 0; for (const f of fs) s += f(e); return s; }; }
@@ -619,11 +640,13 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
         if (fnName && args.length === 2) { const a = sub(1), f = UNARY[fnName]; return (e) => f(a(e)); }
         break;
       }
-      case 'Sequence': throw new Error('A list (a, b) is only a field: F = (u, v)');
+      case 'Sequence': throw new Error(listError(args.length));
+      // \arctan(y, x): the angle of (x, y), as atan2.
+      case 'Arctan': if (args.length === 2) { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); } break;
       case 'Equal': throw new Error('Only one = in a line');
     }
     if (UNARY[h] && args.length === 1) { const a = sub(0), f = UNARY[h]; return (e) => f(a(e)); }
-    throw new Error(`Unknown: ${h}`);
+    throw new Error(UNSUPPORTED[h] ?? `This tool can't work out ${h} yet`);
   }
 
   /** Products written side by side (2xy, x\sin y) and calls: g(x, y), \operatorname{max}(a, b). */
@@ -724,6 +747,10 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
   function calcArg(arg: Json, params: string[], op: string): Vec {
     const n = nameOf(arg);
     if (n !== null && !vecLines.has(n) && !vars.has(n) && !funcs.has(n) && !curveNames.has(n) && !params.includes(n)) {
+      // An unnamed field, (u, v), is shown as F (F₁, …), but that label is not a name to use.
+      if (/^F(_\d+)?$/.test(n) && lines.some((L) => L.def?.kind === 'expr' && components(L.def.expr, vecNames(), funcs))) {
+        throw new Error(`The field shown as ${nameLabel(n)} has no name yet: write it as ${n} = (u, v)`);
+      }
       throw new Error(`“${nameLabel(n)}” is not defined: write the field first, ${n} = (u, v)`);
     }
     if (!isVec(arg, vecNames(), funcs)) throw new Error(`${op} takes a vector field: ${op}(F), ${op}(F(x, y, z)) or ${op}((u, v, w))`);
@@ -883,13 +910,17 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       const fs = c.at.map((a) => node(a, []));
       if (fs.some(varies)) throw new Error('The point is numbers: x, y, z are not set here');
       const at = fs.map((f) => f({ x: 0, y: 0, z: 0, args: [] }));
+      if (!at.every(Number.isFinite)) throw new Error('The point is too far out: its coordinates are not finite numbers');
       const e: Env = { x: at[0], y: at[1], z: at[2] ?? 0, args: [] };
+      // Where the field itself is not defined (a pole of 1/x at 0), neither are its derivatives:
+      // the differences around the point would give a large number of no meaning.
+      const singular = !src.fs.every((f) => Number.isFinite(f(e)));
       // Written in numbers, the point can be dragged on the plane (its line rewritten).
       const lit = (a: Json): boolean => typeof a === 'number' || (typeof a === 'object' && a !== null && !isArr(a) && 'num' in (a as object))
         || (head(a) === 'Negate' && isArr(a) && lit(a[1]));
       const constant = c.at.every(lit);
-      if (c.op === 'div') return { kind: 'calcAt', op: 'div', of, at, value: [tidyZero(divergence(c.arg, [])(e))], constant };
-      const cv = curlOf(c.arg, []).fs.map((f) => tidyZero(f(e)));
+      if (c.op === 'div') return { kind: 'calcAt', op: 'div', of, at, value: [singular ? NaN : tidyZero(divergence(c.arg, [])(e))], constant };
+      const cv = curlOf(c.arg, []).fs.map((f) => (singular ? NaN : tidyZero(f(e))));
       return { kind: 'calcAt', op: 'curl', of, at, value: src.dim === 2 ? [cv[2]] : cv, constant };
     }
     if (c) {
@@ -907,7 +938,8 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       const cv = curlOf(c.arg, []);
       if (!cv.fs.some(varies)) {
         const p = cv.fs.map((g) => tidyZero(g({ x: 0, y: 0, z: 0, args: [] })));
-        return { kind: 'vector', name: /^[a-z]/.test(name) ? name : '', dim: 3, value: [p[0], p[1], p[2]] };
+        // A vector, as other lines use it (C + F), with its name if it has one.
+        return { kind: 'vector', name, dim: 3, value: [p[0], p[1], p[2]] };
       }
       const { fn } = field(d.expr);
       const zc = cv.fs[2];
@@ -1033,7 +1065,7 @@ const tidyZero = (v: number) => (Math.abs(v) < 1e-7 ? 0 : v);
 
 /** How a div or curl line is named in the legend and probe: its own name (D = div F), else ∇·F, ∇×F. */
 export function calcLabel(r: { op: 'div' | 'curl'; name: string; of: string }) {
-  return r.name ? prettyName(r.name) : `${r.op === 'div' ? '∇·' : '∇×'}${r.of ? prettyName(r.of) : 'F'}`;
+  return r.name ? prettyName(r.name) : `${r.op === 'div' ? '∇·' : '∇×'}${r.of ? prettyName(r.of) : '(…)'}`;
 }
 
 const SUB: Record<string, string> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };

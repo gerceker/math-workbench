@@ -1,5 +1,6 @@
 import { useStore, type Settings } from './store';
 import { clamp3d, flowCount } from './Plot3D';
+import { clamp2d } from './Plot2D';
 import { ConstantsSettings } from '../../shared/ConstantsSettings';
 import { Toggle, enterBlur } from '../../shared/settings';
 
@@ -33,7 +34,7 @@ export function SettingsPanel({ dim }: { dim: 2 | 3 }) {
         <input
           key={`r${is2d ? s.range : s.range3d}`} type="number" min={0.1} step={0.5}
           defaultValue={+(is2d ? s.range : s.range3d).toPrecision(4)}
-          onBlur={positive(is2d ? 'range' : 'range3d', (v) => (is2d ? { range: v } : { range3d: clamp3d(v) }))}
+          onBlur={positive(is2d ? 'range' : 'range3d', (v) => (is2d ? { range: clamp2d(v) } : { range3d: clamp3d(v) }))}
           onKeyDown={enterBlur}
         />
       </div>

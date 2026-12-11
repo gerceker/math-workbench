@@ -9,6 +9,11 @@ import { fmtNum } from '../format';
 
 /** What a view shows: its centre and half-width (and, in the complex grapher's z → w mode, the w
  *  plane's), and whether the grid is drawn. */
+/** A lattice index (grid line k at k·step, arrow cell i, …) as a loop's start, or NaN past 2⁵²:
+ *  there k++ no longer changes k, and a loop `for (k = start; k * step <= end; k++)` would never end
+ *  (a view far out, like centre 10¹⁵ at half-width 1). A NaN start runs no step at all. */
+export const latticeK = (k: number) => (Math.abs(k) < 2 ** 52 ? k : NaN);
+
 export type ViewSettings = {
   centerX: number; centerY: number; range: number; grid: boolean;
   /** A polar grid (circles r = const, rays θ = const, r and θ labels) instead of the square one. */
@@ -126,11 +131,11 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
       for (const [st, color] of [[minor, C.gridMinor], [step, C.gridMajor]] as const) {
         g.strokeStyle = color;
         g.beginPath();
-        for (let k = Math.ceil(x0 / st); k * st <= x1; k++) {
+        for (let k = latticeK(Math.ceil(x0 / st)); k * st <= x1; k++) {
           const X = Math.round(px(k * st)) + 0.5;
           g.moveTo(X, 0); g.lineTo(X, size.h);
         }
-        for (let k = Math.ceil(y0 / st); k * st <= y1; k++) {
+        for (let k = latticeK(Math.ceil(y0 / st)); k * st <= y1; k++) {
           const Y = Math.round(py(k * st)) + 0.5;
           g.moveTo(0, Y); g.lineTo(size.w, Y);
         }
@@ -157,14 +162,14 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
     g.textBaseline = 'top';
     const labelY = Math.min(Math.max(oy + 5, 4), size.h - 16);
     if (polar) drawPolarLabels(g, view, step);
-    else for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
+    else for (let k = latticeK(Math.ceil(x0 / step)); k * step <= x1; k++) {
       const t = tidy(k * step);
       if (t !== 0 && px(t) > 12 && px(t) < size.w - 12) outlined(g, C, fmtNum(t), px(t), labelY);
     }
     g.textAlign = 'right';
     g.textBaseline = 'middle';
     const labelX = Math.min(Math.max(ox - 6, 40), size.w - 4);
-    if (!polar) for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
+    if (!polar) for (let k = latticeK(Math.ceil(y0 / step)); k * step <= y1; k++) {
       const t = tidy(k * step);
       if (t !== 0) outlined(g, C, real ? fmtNum(t) : imLabel(t), labelX, py(t));
     }
@@ -293,7 +298,7 @@ function drawPolarGrid(g: CanvasRenderingContext2D, v: View2D, step: number, min
   for (const [st, color] of [[minor, v.C.gridMinor], [step, v.C.gridMajor]] as const) {
     g.strokeStyle = color;
     g.beginPath();
-    const k0 = Math.max(1, Math.ceil(rMin / st)), k1 = Math.floor(rMax / st);
+    const k0 = latticeK(Math.max(1, Math.ceil(rMin / st))), k1 = Math.floor(rMax / st);
     for (let k = k0; k <= k1 && k - k0 < 600; k++) {
       const r = k * st * v.scale;
       g.moveTo(v.ox + r, v.oy);
@@ -332,7 +337,7 @@ function drawPolarLabels(g: CanvasRenderingContext2D, v: View2D, step: number) {
   g.fillStyle = v.C.tick;
   g.textAlign = 'center';
   g.textBaseline = 'top';
-  for (let k = Math.max(1, Math.ceil(rMin / step)); k * step <= rMax; k++) {
+  for (let k = latticeK(Math.max(1, Math.ceil(rMin / step))); k * step <= rMax; k++) {
     const r = tidy(k * step);
     const X = v.px(r * Math.cos(phi)), Y = v.py(r * Math.sin(phi));
     if (X > 12 && X < v.w - 12 && Y > 4 && Y < v.h - 16) outlined(g, v.C, fmtNum(r), X, Y + 5);

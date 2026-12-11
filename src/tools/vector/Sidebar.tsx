@@ -206,7 +206,7 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
         )}
         {kind === 'calcAt' && (
           <div className="vf-readout vf-op-readout" style={{ color: OP_COLOR[result.op] }}>
-            {result.op === 'div' ? '∇·' : '∇×'}{result.of ? prettyName(result.of) : 'F'} = {result.value.length === 1 ? fmtNum(result.value[0]) : `(${result.value.map(fmtNum).join(', ')})`}
+            {result.op === 'div' ? '∇·' : '∇×'}{result.of ? prettyName(result.of) : '(…)'} = {result.value.length === 1 ? fmtNum(result.value[0]) : `(${result.value.map(fmtNum).join(', ')})`}
             <span className="note"> at ({result.at.map(fmtNum).join(', ')})</span>
           </div>
         )}

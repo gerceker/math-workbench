@@ -56,7 +56,7 @@ out in numbers (`a = (2, 1)`, `b = 2î − ĵ`, also with fractions) can be drag
 numbers can in the complex grapher: the line is rewritten in the same form, rounded for the zoom (a 3D
 vector keeps its z). One worked out from others (`c = 2b`) stays where it is; dragging there moves the view.
 
-The sliders button over the list opens the settings: the half-width of the view (2D) or of the box (3D),
+The sliders button over the list opens the settings: the half-width of the view (2D, 10⁻⁴ to 10⁵, as far as zoom goes) or of the box (3D),
 the colour scale of |F| (picked from what is in view while **Zoom scales colour** is on; a value typed in fixes
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
 and its floor grid), arrow length ∝ |F|, and the built-in constants.
@@ -124,7 +124,7 @@ An undefined name gets a **Define** button, which adds `name = 1`.
 
 **ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, trigonometric and
 hyperbolic functions and their inverses, exp and logs, roots, Γ, x!, erf, erfc, |x|, sign, max, min, floor,
-ceil, round, mod, atan2, constants π, e, τ, the Euler–Mascheroni γ and the golden ratio ϕ; each can be turned off with the sliders button over the list, under **Built-in constants**, and its letter is then a name of your own); a click inserts it into the line being edited (`math/catalog.ts`).
+ceil, round, mod, atan2 (also written arctan(y, x)), constants π, e, τ, the Euler–Mascheroni γ and the golden ratio ϕ; each can be turned off with the sliders button over the list, under **Built-in constants**, and its letter is then a name of your own); a click inserts it into the line being edited (`math/catalog.ts`).
 
 A line is moved up or down the list by dragging its number (01, 02, …); the empty line at the end stays last.
 
