@@ -12,6 +12,7 @@ import { SCENE, type ScenePalette } from '../theme';
 import { buildSurface } from '../graph/buildSurface';
 import { Labels, type LabelItem } from '../graph/Labels';
 import { VectorPlot2D } from '../graph/VectorPlot2D';
+import { DropPointsButton, useTracers } from '../../../shared/plot2d/tracers';
 import { opLatex, type OpItem } from '../graph/vectorOps';
 import { viewScale } from '../graph/View2D';
 import { PlanePlot2D, type NumberItem } from '../graph/PlanePlot2D';
@@ -362,7 +363,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
           : mode.kind === 'vector'
           ? `colour |w| 0–${fmtNum(settings.maxHeight)}${settings.polya ? ' · Pólya field' : ''}${settings.vectorStyle !== 'arrows' && plots.length > 1 ? ` · ${settings.vectorStyle === 'flow' ? 'flow' : 'lines'} of line ${plots[0].line}` : ''}`
           : `${mode.signed ? `|${mode.heightLabel}|` : mode.heightLabel} ≤ ${fmtNum(settings.maxHeight)}`}
-      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}</div>}
+      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}</div>}
 
       <div className="legend">
         {curveMode || planeMode || realMode || zwMode ? (
@@ -617,7 +618,7 @@ function DrawButton() {
       title={drawing
         ? 'Drawing: drag on the z plane to draw a curve; it becomes z = Σ cₖ e^{ikt} when you let go (Esc to stop)'
         : 'Draw a curve on the z plane with the mouse; it is turned into a parametric curve z(t)'}
-      onClick={() => setDrawing(!drawing)}
+      onClick={() => { setDrawing(!drawing); if (!drawing) useTracers.getState().setDropping(false); }}
     >
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />

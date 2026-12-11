@@ -61,6 +61,11 @@ the colour scale of |F| (picked from what is in view while **Zoom scales colour*
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
 and its floor grid), arrow length ∝ |F|, and the built-in constants.
 
+**drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag
+a row of them, and each moves with the field as its velocity, dr/dt = F(r) (the first field, on the plane z = … for
+a 3D one), with a fading trail. The bar under the plot shows the clock t, pauses and runs it, sets its speed
+(¼× to 4×), puts every point back where it was dropped (t = 0) and removes them.
+
 A name that holds a vector, a field or a curve is written bold with an arrow, **a⃗** (`\vec{\mathbf{a}}`),
 wherever it appears; other names stay plain. This happens as you type, in the line being edited too (the
 caret stays where it was). If a name stops being a vector (`a = 3`), the arrow comes off again.

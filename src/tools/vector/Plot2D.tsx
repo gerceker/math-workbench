@@ -6,6 +6,7 @@ import { View2DCanvas, drawArrow, viewScale, type Grab, type View2D } from '../.
 import { vectorLatex } from './math/drag';
 import { computeStreamlines, drawStreamlines, type Field2D } from '../../shared/plot2d/streamlines';
 import { FlowLayer } from '../../shared/plot2d/FlowLayer';
+import { TracerBar, TracerLayer, tracerGrab } from '../../shared/plot2d/tracers';
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
@@ -196,9 +197,12 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
           });
         }}
         drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); }}
-        grab={(sx, sy, v) => grabVector(vectors, sx, sy, v)}
+        grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabVector(vectors, sx, sy, v)}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
+      {/* Dropped points, carried by the field (the first one, as the flow view). */}
+      <TracerLayer field={flowField} view={settings} />
+      <TracerBar />
 
       <div className="vf-legend">
         {single || streams || flow ? (

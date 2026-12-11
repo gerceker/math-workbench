@@ -9,7 +9,8 @@ import { drawGraphs, type GraphItem } from './RealPlot2D';
 import { drawCurveLines, drawNumbers, grabNumber, numberAt, useSampledCurves, type NumberItem } from './PlanePlot2D';
 import type { CurveItem } from './Parametric3D';
 import { useCurveDrawing } from './drawCurve';
-import { FlowLayer } from './FlowLayer';
+import { FlowLayer, useVectorField } from './FlowLayer';
+import { TracerBar, TracerLayer, tracerGrab } from '../../../shared/plot2d/tracers';
 import { computeStreamlines, drawStreamlines } from './streamlines';
 import { drawOps, grabOp, type OpItem } from './vectorOps';
 
@@ -35,6 +36,8 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
   const draw = useCurveDrawing();
 
   const flow = settings.vectorStyle === 'flow';
+  // Dropped points move with the first plot's field, as the flow view's particles do.
+  const tracerField = useVectorField(plots[0]?.fn ?? null, settings.polya);
   const streams = settings.vectorStyle === 'streams';
   // Streamlines depend on the view, not on the hover marker: kept until the view or field changes.
   // The drawn picture is kept too, so a redraw for the hover marker only copies it.
@@ -60,7 +63,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
         drawOps(g, v, ops, plots[0]?.fn, settings.polya, settings.range);
         drawNumbers(g, v, numbers); // over the probes: curl(a) rings the point a
       }}
-      grab={(sx, sy, v, hover) => grabOp(ops, sx, sy, v) ?? grabNumber(numbers, sx, sy, v) ?? draw.grab(sx, sy, v, hover)}
+      grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabOp(ops, sx, sy, v) ?? grabNumber(numbers, sx, sy, v) ?? draw.grab(sx, sy, v, hover)}
       drawTop={draw.paint}
       drawUnder={(g, v) => {
         if (flow) return; // the particles are drawn by the flow layer below
@@ -130,6 +133,8 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
         onProbe(isFinite(w.re) && isFinite(w.im) ? { label: p.label, x: at.x, y: at.y, w } : null);
       }}
     />
+    <TracerLayer field={tracerField} view={settings} />
+    <TracerBar />
     </>
   );
 }

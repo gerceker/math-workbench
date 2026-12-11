@@ -43,7 +43,8 @@ export type View2D = {
 export type Marker = { x: number; y: number } | null;
 
 /** What a pointer-down picked up: move gets the pointer's data position, end the release. */
-export type Grab = { move: (x: number, y: number, v: View2D) => void; end?: () => void; cursor?: string };
+export type Grab = { move: (x: number, y: number, v: View2D) => void; end?: () => void; cursor?: string; noProbe?: boolean };
+// noProbe: a tap that picked this up (a touch screen) does only that, without probing the point too.
 
 export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onHover, deps, real = false, pane = 'z', names, grab, drawTop, transparent = false }: {
   /** No background fill: something below shows through (Vector mode's flow layer). */
@@ -220,7 +221,7 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
       fingers.current.delete(e.pointerId);
       const t = tap.current;
       tap.current = null;
-      if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 8) {
+      if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 8 && !drag.current?.grab?.noProbe) {
         drag.current?.grab?.end?.(); // a tap on a draggable number: no drag, just probe it
         const r = e.currentTarget.getBoundingClientRect();
         const sx = e.clientX - r.left, sy = e.clientY - r.top;

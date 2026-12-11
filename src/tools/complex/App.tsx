@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { resetTracers } from '../../shared/plot2d/tracers';
 import { useStore } from './store';
 import { useTheme, useThemeAttribute } from '../../shared/theme';
 import { compileProgram, type LineResult } from './math/compile';
@@ -19,6 +20,8 @@ type CachedFn = Extract<LineResult, { kind: 'plot' | 'curve' | 'graph' }>['fn'];
 const isDefinition = (latex: string) => latex.includes('=') && !/^\s*[wzy]\s*(=|\\left\()/.test(latex);
 
 export default function App() {
+  // Dropped points belong to this visit of the page.
+  useEffect(() => resetTracers, []);
   const rows = useStore((s) => s.rows);
   const theme = useTheme((s) => s.theme);
   const defTMin = useStore((s) => s.settings.tMin);

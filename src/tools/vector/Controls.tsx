@@ -1,6 +1,7 @@
 import { useStore } from './store';
 import type { FieldItem } from './App';
 import { clamp3d } from './Plot3D';
+import { DropPointsButton } from '../../shared/plot2d/tracers';
 
 /** The bar over the plot: how the field is drawn, and the view buttons. */
 export function Controls({ fields, vectors }: { fields: FieldItem[]; vectors: boolean }) {
@@ -53,6 +54,7 @@ export function Controls({ fields, vectors }: { fields: FieldItem[]; vectors: bo
             ))}
           </div>
         )}
+        {is2d && <DropPointsButton className="vf-chip vf-drop" />}
         {slice && (
           <label className="vf-chip vf-slice" title="A 3D field in the 2D view: its (u, v) on this plane">
             z =

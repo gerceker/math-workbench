@@ -8,6 +8,7 @@ import { CURVE_COLORS } from '../../shared/palette';
 import { Logo, ThemeButton } from '../../shared/chrome';
 import { Sidebar } from './Sidebar';
 import { Plot2D } from './Plot2D';
+import { resetTracers } from '../../shared/plot2d/tracers';
 import { Plot3D } from './Plot3D';
 import { Controls } from './Controls';
 
@@ -20,6 +21,8 @@ export type VectorItem = { key: string; name: string; line: number; dim: 2 | 3; 
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
 export default function App() {
+  // Dropped points belong to this visit of the page.
+  useEffect(() => resetTracers, []);
   const rows = useStore((s) => s.rows);
   const view = useStore((s) => s.settings.view);
   const defTMin = useStore((s) => s.settings.tMin);
