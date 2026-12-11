@@ -82,7 +82,9 @@ type Tracer = {
 const BLOW_RATIO = 40;
 const BLOW_PX = 20000;
 const BURST_MS = 650; // the crack
-const INF_MS = 450; // ∞ growing in, after the crack has started
+const INF_MS = 350; // ∞ growing in, after the crack has started
+const INF_END = 1000; // ∞ gone, 1 s after the crack
+const INF_FADE = 250; // ∞ fading out, before INF_END
 const STEPS = 400; // most steps (each about a pixel) a point takes in a frame
 
 /** The points and their trails, over the plane (no pointer events: the plane under it gets them). */
@@ -240,7 +242,7 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
 }
 
 /** A point that ran into a pole, `ms` after it did: cracks run out from it and its shards fly apart
- *  and fade (BURST_MS), while ∞ grows in with a little overshoot and then stays there. */
+ *  and fade (BURST_MS), while ∞ grows in with a little overshoot, then fades out (gone at INF_END). */
 function drawBurst(g: CanvasRenderingContext2D, p: Tracer, X: number, Y: number, ms: number, ink: string, bg: string) {
   g.save();
   if (ms < BURST_MS) {
@@ -278,11 +280,12 @@ function drawBurst(g: CanvasRenderingContext2D, p: Tracer, X: number, Y: number,
     g.arc(X, Y, 4 + 14 * ease, 0, Math.PI * 2);
     g.fill();
   }
-  // ∞: grows in from 120 ms on, overshooting a little (ease out back), then stays.
+  // ∞: grows in from 120 ms on, overshooting a little (ease out back), then fades out by INF_END.
   const t = Math.min(1, Math.max(0, (ms - 120) / INF_MS));
-  if (t > 0) {
-    const c = 1.9, k = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
-    g.globalAlpha = Math.min(1, t * 1.6);
+  const out = Math.min(1, Math.max(0, (INF_END - ms) / INF_FADE));
+  if (t > 0 && out > 0) {
+    const c = 1.9, k = (1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2)) * (1 + 0.15 * (1 - out));
+    g.globalAlpha = Math.min(1, t * 1.6) * out;
     g.font = `600 ${Math.max(1, 42 * k)}px "Times New Roman", serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';

@@ -59,7 +59,8 @@ view moves, the last picture is moved along; the lines are traced again once it 
 row of them, and each moves with the field as its velocity, dz/dt = w (or the Pólya field), with a fading trail
 (RK4, in steps of about a pixel). The bar under the plot shows the clock t, pauses and runs it, sets its speed
 (¼× to 4×), puts every point back where it was dropped (t = 0) and removes them. A point that runs into a pole,
-where |w| blows up, cracks into shards and leaves an ∞ where it hit; one that reaches a place where the field is
+where |w| blows up, cracks into shards and shows an ∞ where it hit for a
+moment; one that reaches a place where the field is
 undefined stops there. Drop mode and Draw mode take turns.
 
 Vector mode also shows the numbers of the list as points (over the arrows or the flow); a number written as a
