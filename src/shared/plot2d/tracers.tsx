@@ -68,7 +68,22 @@ export function tracerGrab(sx: number, sy: number, v: View2D, hover: boolean): G
 }
 
 const TRAIL = 150; // positions kept per point (about 2.5 s at 60 frames a second)
-type Tracer = { id: number; x: number; y: number; xs: Float64Array; ys: Float64Array; n: number; head: number; alive: boolean };
+/** A point: where it is, its trail, its speed when dropped (v0), and how it stopped: `alive` false and
+ *  no `burst`, the field is undefined there (a hollow dot); a `burst`, it ran into a point where |F|
+ *  is infinite (a pole) at that time (ms) and cracked, leaving ∞ there. */
+type Tracer = {
+  id: number; x: number; y: number; xs: Float64Array; ys: Float64Array; n: number; head: number; alive: boolean;
+  v0: number; burst: number | null; shards: { a: number; v: number; spin: number; size: number }[];
+};
+
+// Running into a pole: |F| ~ 1/r there, so a point reaches it in a finite time, speeding up without
+// bound. It is taken to have got there when it moves this many times faster than when it was dropped
+// and faster than this many pixels a second (the screen many times over), or the field is infinite.
+const BLOW_RATIO = 40;
+const BLOW_PX = 20000;
+const BURST_MS = 650; // the crack
+const INF_MS = 450; // ∞ growing in, after the crack has started
+const STEPS = 400; // most steps (each about a pixel) a point takes in a frame
 
 /** The points and their trails, over the plane (no pointer events: the plane under it gets them). */
 export function TracerLayer({ field, view }: { field: Field2D | null; view: FlowView }) {
@@ -96,7 +111,10 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
     resize();
 
     const spawn = (s: Seed): Tracer => {
-      const p: Tracer = { id: s.id, x: s.x, y: s.y, xs: new Float64Array(TRAIL), ys: new Float64Array(TRAIL), n: 0, head: 0, alive: true };
+      const p: Tracer = {
+        id: s.id, x: s.x, y: s.y, xs: new Float64Array(TRAIL), ys: new Float64Array(TRAIL), n: 0, head: 0, alive: true,
+        v0: NaN, burst: null, shards: [],
+      };
       p.xs[0] = s.x; p.ys[0] = s.y; p.n = 1;
       return p;
     };
@@ -120,6 +138,16 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
       return isFinite(p.x) && isFinite(p.y);
     };
 
+    /** The point has run into a pole: it cracks into shards, and ∞ appears where it was. */
+    const burst = (p: Tracer, now: number) => {
+      p.alive = false;
+      p.burst = now;
+      const n = 7;
+      p.shards = Array.from({ length: n }, (_, k) => ({
+        a: (k / n) * Math.PI * 2 + Math.random() * 0.6, v: 26 + Math.random() * 22, spin: (Math.random() - 0.5) * 8, size: 2 + Math.random() * 2.2,
+      }));
+    };
+
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const st = useTracers.getState();
@@ -138,10 +166,22 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
         const dt = dtReal * st.speed;
         for (const p of pts.values()) {
           if (!p.alive) continue;
-          // Steps short enough that each moves the point at most about a pixel.
-          const speedPx = at(f, p.x, p.y) ? Math.hypot(out[0], out[1]) * scale * dt : 0;
-          const n = Math.min(64, Math.max(1, Math.ceil(speedPx)));
-          for (let k = 0; k < n && p.alive; k++) p.alive = step(f, p, dt / n);
+          // Steps of about a pixel each, shorter as the point speeds up (so it can't jump over a
+          // pole), at most STEPS of them in a frame: a point that needs more just falls behind.
+          let left = dt;
+          for (let k = 0; k < STEPS && left > 0 && p.alive; k++) {
+            if (!at(f, p.x, p.y)) { p.alive = false; break; }
+            const v = Math.hypot(out[0], out[1]);
+            if (!(p.v0 > 0)) p.v0 = v;
+            if (v * scale > BLOW_PX && v > BLOW_RATIO * p.v0) { burst(p, now); break; }
+            const h = v > 0 ? Math.min(left, 1 / (v * scale)) : left;
+            if (!step(f, p, h)) {
+              // Undefined on the way: a pole if it was already speeding up there, else the field's edge.
+              if (v > 4 * p.v0 && v * scale > 400) burst(p, now); else p.alive = false;
+              break;
+            }
+            left -= h;
+          }
           p.head = (p.head + 1) % TRAIL;
           p.xs[p.head] = p.x; p.ys[p.head] = p.y;
           p.n = Math.min(TRAIL, p.n + 1);
@@ -159,11 +199,14 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
       const PARTS = 6;
       for (const p of pts.values()) {
         if (p.n < 2) continue;
+        // After a crack the trail fades away.
+        const fade = p.burst === null ? 1 : Math.max(0, 1 - (now - p.burst) / 900);
+        if (fade <= 0) continue;
         const per = Math.ceil(p.n / PARTS);
         for (let q = 0; q < PARTS; q++) {
           const from = q * per, to = Math.min(p.n - 1, (q + 1) * per);
           if (from >= to) break;
-          g.globalAlpha = 0.12 + 0.6 * ((q + 1) / PARTS);
+          g.globalAlpha = (0.12 + 0.6 * ((q + 1) / PARTS)) * fade;
           g.strokeStyle = C.marker;
           g.lineWidth = 2;
           g.beginPath();
@@ -178,7 +221,8 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
       g.globalAlpha = 1;
       for (const p of pts.values()) {
         const X = ox + p.x * scale, Y = oy - p.y * scale;
-        if (X < -10 || Y < -10 || X > w + 10 || Y > h + 10) continue;
+        if (X < -40 || Y < -40 || X > w + 40 || Y > h + 40) continue;
+        if (p.burst !== null) { drawBurst(g, p, X, Y, now - p.burst, C.marker, C.bg); continue; }
         g.beginPath();
         g.arc(X, Y, 4.5, 0, Math.PI * 2);
         g.fillStyle = p.alive ? C.marker : C.bg;
@@ -193,6 +237,63 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
   }, []);
 
   return <canvas ref={ref} className="tracer-layer" />;
+}
+
+/** A point that ran into a pole, `ms` after it did: cracks run out from it and its shards fly apart
+ *  and fade (BURST_MS), while ∞ grows in with a little overshoot and then stays there. */
+function drawBurst(g: CanvasRenderingContext2D, p: Tracer, X: number, Y: number, ms: number, ink: string, bg: string) {
+  g.save();
+  if (ms < BURST_MS) {
+    const u = ms / BURST_MS, ease = 1 - Math.pow(1 - u, 3);
+    // Cracks: jagged lines out from the point, drawn out and then fading.
+    g.strokeStyle = ink;
+    g.lineWidth = 1.3;
+    g.globalAlpha = 0.85 * (1 - u);
+    for (const s of p.shards) {
+      const len = 6 + 16 * Math.min(1, u * 2.5);
+      g.beginPath();
+      g.moveTo(X, Y);
+      for (let k = 1; k <= 3; k++) {
+        const r = (len * k) / 3, a = s.a + (k % 2 ? 0.28 : -0.22);
+        g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r);
+      }
+      g.stroke();
+    }
+    // Shards: small triangles flying out, turning, fading.
+    g.fillStyle = ink;
+    g.globalAlpha = 1 - u;
+    for (const s of p.shards) {
+      const r = s.v * ease, cx = X + Math.cos(s.a) * r, cy = Y + Math.sin(s.a) * r + 10 * u * u;
+      const rot = s.a + s.spin * u, z = s.size;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(rot) * z * 1.4, cy + Math.sin(rot) * z * 1.4);
+      g.lineTo(cx + Math.cos(rot + 2.3) * z, cy + Math.sin(rot + 2.3) * z);
+      g.lineTo(cx + Math.cos(rot - 2.3) * z, cy + Math.sin(rot - 2.3) * z);
+      g.closePath();
+      g.fill();
+    }
+    // A flash where it broke.
+    g.globalAlpha = Math.max(0, 0.5 - u);
+    g.beginPath();
+    g.arc(X, Y, 4 + 14 * ease, 0, Math.PI * 2);
+    g.fill();
+  }
+  // ∞: grows in from 120 ms on, overshooting a little (ease out back), then stays.
+  const t = Math.min(1, Math.max(0, (ms - 120) / INF_MS));
+  if (t > 0) {
+    const c = 1.9, k = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+    g.globalAlpha = Math.min(1, t * 1.6);
+    g.font = `600 ${Math.max(1, 19 * k)}px "Times New Roman", serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 3.5;
+    g.strokeStyle = bg;
+    g.lineJoin = 'round';
+    g.strokeText('∞', X, Y + 1);
+    g.fillStyle = ink;
+    g.fillText('∞', X, Y + 1);
+  }
+  g.restore();
 }
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];

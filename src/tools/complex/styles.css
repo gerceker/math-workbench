@@ -305,8 +305,12 @@
 .color-pick:hover, .color-auto:not(:disabled):hover, .color-hide:hover { border-color: var(--accent); }
 
 /* Domain and Vector modes: the view badge with the Draw button beside it */
-.badge-row { position: absolute; top: 14px; left: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; }
-.badge-row .domain-badge { position: static; }
+.badge-row {
+  position: absolute; top: 14px; left: 14px; right: 66px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  pointer-events: none; /* the gaps and the wrapped row's empty end let the plane under them get the pointer */
+}
+.badge-row > * { pointer-events: auto; }
+.badge-row .domain-badge { position: static; pointer-events: none; }
 .badge-row .draw-btn { height: 30px; background: var(--overlay); backdrop-filter: blur(6px); }
 .badge-row .draw-btn.on { background: var(--accent); }
 
