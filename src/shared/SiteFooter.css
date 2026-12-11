@@ -1,0 +1,37 @@
+/* The page and the footer under it fill the window; each page (and tool) fills what the footer leaves. */
+.site { height: 100%; display: flex; flex-direction: column; }
+.site-page { flex: 1; min-height: 0; position: relative; }
+
+.site-foot {
+  flex: none; position: relative; z-index: 40; height: 28px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 14px; border-top: 1px solid var(--line); background: var(--panel);
+  font-size: 12px; color: var(--muted);
+}
+.site-foot-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-foot-right { display: flex; align-items: center; gap: 12px; }
+
+.site-foot-gh { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; }
+.site-foot-gh:hover { color: var(--text); }
+.site-foot-gh:focus-visible, .site-info-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: 4px; }
+
+.site-info { position: relative; display: flex; }
+.site-info-btn {
+  width: 20px; height: 20px; display: grid; place-items: center; padding: 0;
+  border: none; border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+}
+.site-info-btn:hover, .site-info.open .site-info-btn { color: var(--accent-ink); }
+
+/* The note: above the button, on hover (with a bridge over the gap so it can be reached), focus or a click. */
+.site-info-note {
+  position: absolute; right: -8px; bottom: calc(100% + 10px); width: min(290px, calc(100vw - 24px));
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  box-shadow: 0 8px 24px rgba(20, 24, 36, 0.14); color: var(--text); font-size: 12.5px; line-height: 1.5;
+  opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity 0.12s, transform 0.12s, visibility 0.12s;
+}
+.site-info-note::after { content: ''; position: absolute; left: 0; right: 0; bottom: -12px; height: 12px; }
+.site-info-note a { color: var(--accent-ink); font-weight: 600; text-decoration: none; word-break: break-all; }
+.site-info-note a:hover { text-decoration: underline; }
+.site-info:hover .site-info-note, .site-info:focus-within .site-info-note, .site-info.open .site-info-note {
+  opacity: 1; visibility: visible; transform: none;
+}

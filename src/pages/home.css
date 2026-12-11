@@ -55,10 +55,3 @@ a.tool-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset
 }
 a.tool-card:hover .tool-open, a.tool-card:focus-visible .tool-open { opacity: 1; }
 @media (hover: none) { .tool-open { opacity: 1; } }
-
-.home-foot {
-  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 18px clamp(16px, 4vw, 40px); border-top: 1px solid var(--line); font-size: 13px; color: var(--faint);
-}
-.home-foot a { color: var(--muted); }
-.home-foot a:hover { color: var(--text); }

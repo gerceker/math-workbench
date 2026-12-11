@@ -7,6 +7,7 @@ import './shared/base.css';
 import { useThemeAttribute } from './shared/theme';
 import { TOOLS, type Tool } from './tools';
 import Home from './pages/Home';
+import { SiteFooter } from './shared/SiteFooter';
 
 // Math Workbench: the main page at #/, and each tool at #/<path>. Hash URLs work on GitHub Pages
 // as they are (the server only ever serves index.html). A tool's code loads when it is opened.
@@ -30,11 +31,16 @@ function Site() {
   useThemeAttribute();
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        {TOOLS.filter((t) => t.page).map((t) => <Route key={t.path} path={`/${t.path}`} element={<ToolPage tool={t} />} />)}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <div className="site">
+        <div className="site-page">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            {TOOLS.filter((t) => t.page).map((t) => <Route key={t.path} path={`/${t.path}`} element={<ToolPage tool={t} />} />)}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+        <SiteFooter />
+      </div>
     </HashRouter>
   );
 }

@@ -30,11 +30,6 @@ export default function Home() {
           {TOOLS.map((t) => <ToolCard key={t.path} tool={t} />)}
         </section>
       </main>
-
-      <footer className="home-foot">
-        <span>Math Workbench</span>
-        <a href="https://github.com/gerceker/math-workbench" target="_blank" rel="noreferrer">Source on GitHub</a>
-      </footer>
     </div>
   );
 }
