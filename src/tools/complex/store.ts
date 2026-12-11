@@ -57,6 +57,8 @@ type State = {
   setLatex: (id: string, latex: string) => void;
   insertAfter: (id: string | null, latex?: string) => string;
   remove: (id: string) => void;
+  /** Moves line `from` to where line `to` is (a drag in the list). */
+  moveRow: (from: string, to: string) => void;
   toggleHidden: (id: string) => void;
   setColor: (id: string, color: string | null) => void;
   setBounds: (id: string, min: number, max: number) => void;
@@ -120,6 +122,14 @@ export const useStore = create<State>()(
         });
         return r.id;
       },
+      moveRow: (from, to) =>
+        set((s) => {
+          const i = s.rows.findIndex((r) => r.id === from), j = s.rows.findIndex((r) => r.id === to);
+          if (i < 0 || j < 0 || i === j) return s;
+          const rows = [...s.rows];
+          rows.splice(j, 0, ...rows.splice(i, 1));
+          return { rows: withTrailing(rows) };
+        }),
       remove: (id) =>
         set((s) => {
           const i = s.rows.findIndex((x) => x.id === id);

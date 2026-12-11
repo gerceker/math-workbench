@@ -94,6 +94,8 @@ An undefined name gets a **Define** button, which adds `name = 1`.
 hyperbolic functions and their inverses, exp and logs, roots, Γ, x!, erf, erfc, |x|, sign, max, min, floor,
 ceil, round, mod, atan2, constants π, e, τ, the Euler–Mascheroni γ and the golden ratio ϕ; each can be turned off with the sliders button over the list, under **Built-in constants**, and its letter is then a name of your own); a click inserts it into the line being edited (`math/catalog.ts`).
 
+A line is moved up or down the list by dragging its number (01, 02, …); the empty line at the end stays last.
+
 ## Views
 
 - **2D**: arrows on a lattice of the plane (fixed to the plane, so they slide with it), or **Streamlines**

@@ -8,6 +8,7 @@ import { fmtNum } from '../../shared/format';
 import { fmtT, parseT } from '../../shared/tvalue';
 import { FunctionsPanel } from '../../shared/FunctionsPanel';
 import { SettingsPanel } from './SettingsPanel';
+import { SortableCards, useSortableCard } from '../../shared/SortableCards';
 import { CATALOG } from './math/catalog';
 import { plainVectors } from './math/decorate';
 
@@ -73,9 +74,11 @@ export function Sidebar({ results, colorOf, single, dim }: { results: LineResult
       {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
       {showSettings && <SettingsPanel dim={dim} />}
       <div className="vf-cards">
-        {rows.map((r, i) => (
-          <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} />
-        ))}
+        <SortableCards ids={movable(rows)} onMove={useStore.getState().moveRow}>
+          {rows.map((r, i) => (
+            <Card key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={colorOf[r.id]} single={single} fixed={i === rows.length - 1 && !r.latex.trim()} />
+          ))}
+        </SortableCards>
       </div>
       <details className="vf-help">
         <summary>How to write a field</summary>
@@ -92,7 +95,11 @@ export function Sidebar({ results, colorOf, single, dim }: { results: LineResult
   );
 }
 
-function Card({ row, index, result, color, single }: { row: Row; index: number; result: LineResult; color?: string; single: boolean }) {
+/** The lines that can be dragged: all but the empty one waiting at the end. */
+const movable = (rows: Row[]) => rows.filter((r, i) => i < rows.length - 1 || r.latex.trim()).map((r) => r.id);
+
+function Card({ row, index, result, color, single, fixed }: { row: Row; index: number; result: LineResult; color?: string; single: boolean; fixed: boolean }) {
+  const sort = useSortableCard(row.id, fixed);
   const rows = useStore((s) => s.rows);
   const focused = useStore((s) => s.focusId === row.id);
   const { setLatex, insertAfter, remove, setFocus, toggleHidden } = useStore.getState();
@@ -101,11 +108,13 @@ function Card({ row, index, result, color, single }: { row: Row; index: number; 
 
   return (
     <div
+      ref={sort.ref}
+      style={sort.style}
       data-row={row.id}
-      className={`vf-card ${focused ? 'focused' : ''} ${row.hidden ? 'is-hidden' : ''} ${kind === 'error' ? 'has-error' : ''}`}
+      className={`vf-card ${focused ? 'focused' : ''} ${row.hidden ? 'is-hidden' : ''} ${kind === 'error' ? 'has-error' : ''} ${sort.dragging ? 'is-dragging' : ''}`}
       onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('button, input, math-field')) setFocus(row.id); }}
     >
-      <div className="vf-card-rail">
+      <div className="vf-card-rail" {...sort.handle}>
         <span className="vf-card-index">{String(index + 1).padStart(2, '0')}</span>
         {kind === 'field' && (
           <button

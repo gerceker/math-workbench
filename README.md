@@ -24,7 +24,7 @@ npm run build    # production build in dist/
 | `src/main.tsx` | The site: hash routes (`#/` the main page, `#/<tool>` a tool), the theme on `<html>` |
 | `src/tools.ts` | The list of tools: name, description, page (loaded only when opened) |
 | `src/pages/Home.tsx` | The main page: a card for each tool |
-| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`), the footer under every page with the author, a note on how the site was made and a GitHub link (`SiteFooter.tsx`; a page fills the height above it), a tool's settings panel (`settings.tsx`: toggles and fields; `ConstantsSettings.tsx`: the built-in constants switches), the math input of a line (`MathInput.tsx`; the words that turn into symbols as they are typed, `shortcuts.ts`: the functions of the tool's Functions popover and its own words at once, Greek letters from a suggestion taken with Enter), the Functions popover (`FunctionsPanel.tsx`, filled from a tool's list written with `catalog.ts`), canvas palettes (`palette.ts`), colour maps (`colormaps.ts`), number formatting (`format.ts`) |
+| `src/shared/` | Shared by every page: colours and fonts (`base.css`), the light / dark theme (`theme.ts`), the logo and theme button (`chrome.tsx`), the footer under every page with the author, a note on how the site was made and a GitHub link (`SiteFooter.tsx`; a page fills the height above it), a tool's settings panel (`settings.tsx`: toggles and fields; `ConstantsSettings.tsx`: the built-in constants switches), the math input of a line (`MathInput.tsx`; the words that turn into symbols as they are typed, `shortcuts.ts`: the functions of the tool's Functions popover and its own words at once, Greek letters from a suggestion taken with Enter), the expression list's drag to reorder (`SortableCards.tsx`, dnd-kit), the Functions popover (`FunctionsPanel.tsx`, filled from a tool's list written with `catalog.ts`), canvas palettes (`palette.ts`), colour maps (`colormaps.ts`), number formatting (`format.ts`) |
 | `src/shared/plot2d/` | The 2D plane view (grid, axes, drag, hover; `View2D.tsx`) streamlines and particle flow (`FlowLayer.tsx`) of any 2D field, and points the user drops that move with it (`tracers.tsx`) |
 | `src/shared/plot3d/` | Text labels pinned to 3D points |
 | `src/tools/complex/` | The complex grapher ([its README](src/tools/complex/README.md)) |
@@ -62,8 +62,8 @@ declared ready for the next one, independently of its number.
 
 | Tool | Version |
 | --- | --- |
-| Complex grapher | `beta-1.4.1` |
-| Vector fields | `alpha-0.5.1` |
+| Complex grapher | `beta-1.5.0` |
+| Vector fields | `alpha-0.6.0` |
 
 ## Deploy (GitHub Pages)
 

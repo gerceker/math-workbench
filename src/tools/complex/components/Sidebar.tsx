@@ -7,6 +7,7 @@ import { fmtComplex, fmtNum } from '../math/format';
 import { fmtT, parseT } from '../../../shared/tvalue';
 import { MathInput } from './MathInput';
 import { SettingsPanel } from './SettingsPanel';
+import { SortableCards, useSortableCard } from '../../../shared/SortableCards';
 import { FunctionsPanel } from '../../../shared/FunctionsPanel';
 import { CATALOG } from '../math/catalog';
 import { ColorMenu } from './ColorMenu';
@@ -124,12 +125,14 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
       {showSettings && <SettingsPanel />}
 
       <div className="cards">
-        {rows.map((r, i) => (
-          <ExpressionCard
-            key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={curveColor[r.id]}
-            notShown={r.id !== domainShown} field={field}
-          />
-        ))}
+        <SortableCards ids={movable(rows)} onMove={useStore.getState().moveRow}>
+          {rows.map((r, i) => (
+            <ExpressionCard
+              key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={curveColor[r.id]}
+              notShown={r.id !== domainShown} field={field} fixed={i === rows.length - 1 && !r.latex.trim()}
+            />
+          ))}
+        </SortableCards>
       </div>
 
       <details className="cheatsheet">
@@ -154,10 +157,16 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
   );
 }
 
-function ExpressionCard({ row, index, result, color, notShown, field }: {
+/** The lines that can be dragged: all but the empty one waiting at the end. */
+const movable = (rows: Row[]) => rows.filter((r, i) => i < rows.length - 1 || r.latex.trim()).map((r) => r.id);
+
+function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
   row: Row; index: number; result: LineResult; color?: string; notShown: boolean;
   field?: (x: number, y: number) => Complex;
+  /** The empty line at the end: it stays there. */
+  fixed: boolean;
 }) {
+  const sort = useSortableCard(row.id, fixed);
   const polya = useStore((s) => s.settings.polya);
   const range = useStore((s) => s.settings.range);
   const rows = useStore((s) => s.rows);
@@ -179,13 +188,15 @@ function ExpressionCard({ row, index, result, color, notShown, field }: {
 
   return (
     <div
-      className={`card kind-${kind} ${focused ? 'focused' : ''} ${row.hidden ? 'is-hidden' : ''}`}
+      ref={sort.ref}
+      style={sort.style}
+      className={`card kind-${kind} ${focused ? 'focused' : ''} ${row.hidden ? 'is-hidden' : ''} ${sort.dragging ? 'is-dragging' : ''}`}
       data-row={row.id}
       onMouseDown={(e) => {
         if (!(e.target as HTMLElement).closest('button, input, math-field')) setFocus(row.id);
       }}
     >
-      <div className="card-rail">
+      <div className="card-rail" {...sort.handle}>
         <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
         {kind === 'plot' && (
           <button

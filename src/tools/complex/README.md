@@ -151,6 +151,8 @@ npm run build    # production build in dist/
 Light theme by default; the sun/moon button in the top bar switches to dark (saved in localStorage).
 UI colours are CSS variables in `styles.css` (`[data-theme='dark']`); scene and canvas colours are in `theme.ts`.
 
+A line of the list is moved up or down by dragging its number (01, 02, …); the empty line at the end stays last.
+
 ## Phones
 
 Below 760 px wide the layout changes (the `@media (max-width: 760px)` block in `styles.css`):

@@ -33,7 +33,7 @@ export const TOOLS: Tool[] = [
     tags: ['2D', '3D', 'ℂ → ℂ'],
     art: 'complex',
     page: lazy(() => import('./tools/complex')),
-    version: { stage: 'beta', number: '1.4.1' },
+    version: { stage: 'beta', number: '1.5.0' },
   },
   {
     path: 'vector-fields',
@@ -42,7 +42,7 @@ export const TOOLS: Tool[] = [
     tags: ['2D', '3D', 'ℝ² → ℝ²', 'ℝ³ → ℝ³'],
     art: 'vector',
     page: lazy(() => import('./tools/vector')),
-    version: { stage: 'alpha', number: '0.5.1' },
+    version: { stage: 'alpha', number: '0.6.0' },
   },
   {
     path: 'multivariable',
