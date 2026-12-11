@@ -283,15 +283,15 @@ function drawBurst(g: CanvasRenderingContext2D, p: Tracer, X: number, Y: number,
   if (t > 0) {
     const c = 1.9, k = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
     g.globalAlpha = Math.min(1, t * 1.6);
-    g.font = `600 ${Math.max(1, 19 * k)}px "Times New Roman", serif`;
+    g.font = `600 ${Math.max(1, 42 * k)}px "Times New Roman", serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.lineWidth = 3.5;
+    g.lineWidth = 6;
     g.strokeStyle = bg;
     g.lineJoin = 'round';
-    g.strokeText('∞', X, Y + 1);
+    g.strokeText('∞', X, Y + 3);
     g.fillStyle = ink;
-    g.fillText('∞', X, Y + 1);
+    g.fillText('∞', X, Y + 3);
   }
   g.restore();
 }
