@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MathfieldElement } from 'mathlive';
 import './MathInput.css';
 import type { CatalogGroup } from './catalog';
-import { grows, toolShortcuts, type Shortcut } from './shortcuts';
+import { GREEK, greekWords, grows, toolShortcuts, type Shortcut } from './shortcuts';
 
 // The on-screen math keyboard (touch screens) covers the bottom of the page: each tool's layout leaves
 // room for it (padding-bottom: var(--kb-h)), so the expression being typed stays in view.
@@ -101,6 +102,27 @@ function caretFor(mf: MathfieldElement, key: (latex: string) => string, at: numb
   return outer >= 0 ? outer : last >= 0 ? last : mf.position;
 }
 
+/** The Greek letter whose word the letters just before the caret end with (p i → pi, the + theta), in
+ *  the caret's own group: where it starts and ends. */
+function greekBefore(mf: MathfieldElement, words: Set<string>) {
+  if (!mf.selectionIsCollapsed) return null;
+  const end = mf.position;
+  const depth = mf.getElementInfo(end)?.depth;
+  let letters = '';
+  for (let k = end; k > 0 && letters.length < 12; k--) {
+    const info = mf.getElementInfo(k);
+    if (!info || info.depth !== depth || !/^[A-Za-z]$/.test(info.latex ?? '')) break;
+    letters = info.latex + letters;
+  }
+  for (let s = 0; s < letters.length; s++) {
+    const word = letters.slice(s);
+    if (words.has(word)) return { word, start: end - word.length, end };
+  }
+  return null;
+}
+
+type Suggestion = { word: string; start: number; end: number; x: number; y: number };
+
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 export function MathInput(props: Props) {
@@ -108,6 +130,11 @@ export function MathInput(props: Props) {
   const mfRef = useRef<MathfieldElement | null>(null);
   const cb = useRef(props);
   cb.current = props;
+  // A Greek letter offered for the letters just typed (pi → π): Enter takes it, Esc or anything
+  // else typed leaves the letters.
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const sugRef = useRef<Suggestion | null>(null);
+  sugRef.current = suggestion;
 
   useEffect(() => {
     const mf = new MathfieldElement();
@@ -118,10 +145,41 @@ export function MathInput(props: Props) {
     mf.value = cb.current.value;
     mf.addEventListener('input', () => cb.current.onChange(mf.value));
     mf.addEventListener('focus', () => { lastFocused = cb.current.id; cb.current.onFocus(); });
-    mf.addEventListener('blur', () => cb.current.onBlur());
+    mf.addEventListener('blur', () => { setSuggestion(null); cb.current.onBlur(); });
+    const greek = new Set(greekWords(cb.current.shortcuts));
+    let dismissed = ''; // the line and caret where Esc turned the suggestion down
+    const suggest = () => {
+      const found = greekBefore(mf, greek);
+      if (!found || dismissed === `${found.end}:${mf.value}`) { setSuggestion(null); return; }
+      const box = mf.getElementInfo(found.start + 1)?.bounds;
+      const own = mf.getBoundingClientRect();
+      setSuggestion({ ...found, x: box?.left ?? own.left, y: own.bottom + 4 });
+    };
+    // After MathLive has handled the key (and the vector tool restyled the line).
+    mf.addEventListener('input', () => requestAnimationFrame(suggest));
+    mf.addEventListener('selection-change', () => {
+      if (sugRef.current && mf.position !== sugRef.current.end) setSuggestion(null);
+    });
     mf.addEventListener(
       'keydown',
       (e) => {
+        const sug = sugRef.current;
+        if (sug && (e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSuggestion(null);
+          mf.selection = { ranges: [[sug.start, sug.end]], direction: 'forward' };
+          mf.insert(`\\${sug.word}`, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
+          cb.current.onChange(mf.value);
+          return;
+        }
+        if (sug && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissed = `${mf.position}:${mf.value}`;
+          setSuggestion(null);
+          return;
+        }
         if (cb.current.keyInsert && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed) {
           const at = mf.position;
           const r = cb.current.keyInsert(e.key, mf.getValue(0, at, 'latex'), mf.getValue(Math.max(0, at - 1), at, 'latex'), mf.value);
@@ -231,5 +289,16 @@ export function MathInput(props: Props) {
     return () => cancelAnimationFrame(frame);
   }, [props.focused]);
 
-  return <div className="math-host" ref={host} />;
+  return (
+    <>
+      <div className="math-host" ref={host} />
+      {suggestion && createPortal(
+        <div className="math-suggest" style={{ left: suggestion.x, top: suggestion.y }} role="status">
+          <span className="math-suggest-glyph">{GREEK[suggestion.word]}</span>
+          <span className="math-suggest-keys"><kbd>Enter</kbd> {GREEK[suggestion.word]} · <kbd>Esc</kbd> {suggestion.word.split('').join(' ')}</span>
+        </div>,
+        document.body
+      )}
+    </>
+  );
 }

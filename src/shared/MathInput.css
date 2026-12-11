@@ -14,3 +14,17 @@ math-field {
 math-field:focus-within { outline: none; }
 math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
 math-field::part(content) { padding: 0; }
+
+/* The Greek letter offered for the letters just typed (pi → π): Enter takes it, Esc keeps the letters. */
+.math-suggest {
+  position: fixed; z-index: 60; display: flex; align-items: center; gap: 8px;
+  padding: 4px 9px 4px 7px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); box-shadow: var(--shadow);
+  font: 12px var(--ui); pointer-events: none; white-space: nowrap;
+}
+.math-suggest-glyph { font: 20px/1 'Times New Roman', serif; font-style: italic; min-width: 14px; text-align: center; color: var(--accent-ink); }
+.math-suggest-keys { color: var(--muted); }
+.math-suggest kbd {
+  font: 10.5px var(--mono); padding: 1px 4px; border-radius: 4px; border: 1px solid var(--line-strong);
+  background: var(--panel); color: var(--text);
+}
