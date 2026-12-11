@@ -20,8 +20,9 @@ math-field::part(content) { padding: 0; }
   position: fixed; z-index: 60; display: flex; align-items: center; gap: 5px;
   padding: 3px 6px 3px 8px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(20, 24, 36, 0.12);
-  font: 12px var(--ui); cursor: pointer;
+  font: 12px var(--ui); cursor: pointer; transform: translateY(-50%);
 }
+.math-suggest.is-above { transform: translateY(-100%); }
 .math-suggest:hover { border-color: var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--card); }
 .math-suggest-glyph { font: 20px/1 'Times New Roman', serif; font-style: italic; min-width: 12px; text-align: center; color: var(--accent-ink); }
 .math-suggest-enter { font-size: 11px; line-height: 1; color: var(--faint); }

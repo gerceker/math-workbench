@@ -121,7 +121,7 @@ function greekBefore(mf: MathfieldElement, words: Set<string>) {
   return null;
 }
 
-type Suggestion = { word: string; start: number; end: number; x: number; y: number };
+type Suggestion = { word: string; start: number; end: number; x: number; y: number; above: boolean };
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
@@ -162,9 +162,14 @@ export function MathInput(props: Props) {
     const suggest = () => {
       const found = greekBefore(mf, greek);
       if (!found || dismissed === `${found.end}:${mf.value}`) { setSuggestion(null); return; }
-      const box = mf.getElementInfo(found.start + 1)?.bounds;
+      // Beside the letters on their own row, so it covers nothing under the line (its result, an
+      // error); above them when the line is full up to its right end.
+      const first = mf.getElementInfo(found.start + 1)?.bounds;
+      const last = mf.getElementInfo(found.end)?.bounds;
       const own = mf.getBoundingClientRect();
-      setSuggestion({ ...found, x: box?.left ?? own.left, y: own.bottom + 4 });
+      const right = (last?.right ?? own.right) + 8;
+      if (right + 52 <= own.right) setSuggestion({ ...found, x: right, y: last ? (last.top + last.bottom) / 2 : (own.top + own.bottom) / 2, above: false });
+      else setSuggestion({ ...found, x: first?.left ?? own.left, y: own.top - 4, above: true });
     };
     // After MathLive has handled the key (and the vector tool restyled the line).
     mf.addEventListener('input', () => requestAnimationFrame(suggest));
@@ -303,7 +308,7 @@ export function MathInput(props: Props) {
       {suggestion && createPortal(
         <button
           type="button"
-          className="math-suggest"
+          className={`math-suggest${suggestion.above ? ' is-above' : ''}`}
           style={{ left: suggestion.x, top: suggestion.y }}
           title={`\\${suggestion.word}`}
           // mousedown, so the line keeps the focus (a click would blur it first and close the bubble).
