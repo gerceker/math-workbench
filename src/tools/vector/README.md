@@ -73,6 +73,9 @@ every point:
   the box can be looked through (a 2D field's: one layer at z = 0). `curl F` is a new field, drawn with arrows
   like any other, and a named one (`G = curl(F)`) can be used in other lines.
 
+A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
+divergence or curl of a constant vector is a number or vector, `div(F(2, 3)) = 0`.
+
 When several heat maps are shown, the first one in the list is drawn. The line's swatch hides it.
 
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag

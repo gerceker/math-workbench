@@ -133,6 +133,18 @@ function inOpenFence(mf: MathfieldElement) {
   return !!atom && atom.isLastSibling === true && parent?.type === 'leftright' && parent.rightDelim === '?';
 }
 
+/** Whether the caret is at the end of a bracket pair MathLive made, ( … |), closed by `close`. */
+function atFenceEnd(mf: MathfieldElement, close: string) {
+  type Atom = { type?: string; rightDelim?: string; parent?: Atom; isLastSibling?: boolean };
+  const model = (mf as unknown as { _mathfield?: { model?: { position: number; at: (i: number) => Atom | undefined } } })._mathfield?.model;
+  const atom = model?.at(model.position);
+  const parent = atom?.parent;
+  if (!atom || atom.isLastSibling !== true || parent?.type !== 'leftright') return false;
+  // A pair still open (its right side pending, ?) is closed by the key.
+  if (parent.rightDelim === '?' && (parent as { leftDelim?: string }).leftDelim === (close === ')' ? '(' : '[')) parent.rightDelim = close;
+  return parent.rightDelim === close;
+}
+
 /** Whether the text before the caret has a plain bracket (typed alone, not a \left…\right pair) still
  *  open: `open` is ( or [. */
 function unclosed(prefix: string, open: '(' | '[') {
@@ -237,6 +249,14 @@ export function MathInput(props: Props) {
           e.preventDefault();
           e.stopPropagation();
           mf.executeCommand(['insert', e.key]);
+          return;
+        }
+        if ((e.key === ')' || e.key === ']') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed && atFenceEnd(mf, e.key)) {
+          // At the end of a pair MathLive made, div(F(2, 3)|): step out of it. With plain brackets inside
+          // MathLive pairs them up again instead (or types a stray one).
+          e.preventDefault();
+          e.stopPropagation();
+          mf.executeCommand('moveAfterParent');
           return;
         }
         if ((e.key === '(' || e.key === '[') && !e.ctrlKey && !e.metaKey && !e.altKey && mf.selectionIsCollapsed && mf.position < mf.lastOffset) {

@@ -682,6 +682,8 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       case 'InvisibleOperator': {
         // One vector factor times numbers: 2a, x F, \frac{1}{r} a.
         const factors = args.filter((f) => head(f) !== 'HorizontalSpacing');
+        const called = fieldCall(factors, params);
+        if (called) return called;
         const at = factors.map((f) => isVec(f, vecNames(), funcs));
         if (at.filter(Boolean).length !== 1) throw new Error('Between two vectors write a · b (dot product) or a × b (cross product)');
         const k = at.indexOf(true);
@@ -734,6 +736,27 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     if (v.dim === 2) return { dim: 3, fs: [ZERO, ZERO, zc] };
     const sy = partial(s, 'y'), wz = partial(w, 'z'), uz = partial(u, 'z'), sx = partial(s, 'x');
     return { dim: 3, fs: [(e) => sy(e) - wz(e), (e) => uz(e) - sx(e), zc] };
+  }
+
+  /** F(2, 3) or F(2x, y, 1): a field (named with a capital, or written F(x, y) = …) at a point, a
+   *  vector; null if the factors are not such a call. */
+  function fieldCall(factors: Json[], params: string[]): Vec | null {
+    if (factors.length !== 2 || head(factors[1]) !== 'Delimiter') return null;
+    const n = nameOf(factors[0]);
+    const L = n !== null && !params.includes(n) ? vecLines.get(n) : undefined;
+    if (!L || !(L.def?.kind === 'func' || /^[A-Z]/.test(n!))) return null;
+    const items = delimited(factors[1] as Json[]);
+    const F = compileVec(n!);
+    const want = L.def?.kind === 'func' ? L.def.params.length : F.dim;
+    if (items.length !== want && !(items.length === 3 && want === 2)) {
+      throw new Error(`${n} takes ${want} coordinates: ${n}(${want === 2 ? 'x, y' : 'x, y, z'})`);
+    }
+    const at = items.map((a) => node(a, params));
+    const map3 = (k: number): Fn => {
+      const inner: Env = { x: 0, y: 0, z: 0, args: [] }, f = F.fs[k];
+      return (e) => { inner.x = at[0](e); inner.y = at[1](e); inner.z = at[2] ? at[2](e) : 0; return f(inner); };
+    };
+    return { dim: F.dim, fs: [map3(0), map3(1), map3(2)] };
   }
 
   /** A product written with · and ×, of numbers and vectors (see productIsVec): × first, then left
@@ -840,11 +863,18 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       const name = d.kind === 'assign' ? d.name : '';
       if (c.op === 'div') {
         const f = divergence(c.arg, []);
+        // Of a constant vector (F(2, 3), (1, 2)): a number, 0.
+        if (!varies(f)) return { kind: 'value', name, value: tidyZero(f({ x: 0, y: 0, z: 0, args: [] })), slider: false };
         const scalar: ScalarFn = (x, y, z) => { env.x = x; env.y = y; env.z = z; return f(env); };
         return { kind: 'calc', op: 'div', name, of, dim: src.dim, scalar, fn: null };
       }
+      const cv = curlOf(c.arg, []);
+      if (!cv.fs.some(varies)) {
+        const p = cv.fs.map((g) => tidyZero(g({ x: 0, y: 0, z: 0, args: [] })));
+        return { kind: 'vector', name: /^[a-z]/.test(name) ? name : '', dim: 3, value: [p[0], p[1], p[2]] };
+      }
       const { fn } = field(d.expr);
-      const zc = curlOf(c.arg, []).fs[2];
+      const zc = cv.fs[2];
       const scalar: ScalarFn = (x, y, z) => { env.x = x; env.y = y; env.z = z; return zc(env); };
       return { kind: 'calc', op: 'curl', name, of, dim: src.dim, scalar, fn };
     }
@@ -961,6 +991,9 @@ export function divCurl(fn: FieldFn, dim: 2 | 3, x: number, y: number, z: number
   const curl: [number, number, number] = [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]];
   return { div, curl };
 }
+
+/** A derivative worked out numerically: what is left of 0 by rounding (1e-11) is 0. */
+const tidyZero = (v: number) => (Math.abs(v) < 1e-7 ? 0 : v);
 
 /** How a div or curl line is named in the legend and probe: its own name (D = div F), else ∇·F, ∇×F. */
 export function calcLabel(r: { op: 'div' | 'curl'; name: string; of: string }) {
