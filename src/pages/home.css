@@ -45,6 +45,14 @@ a.tool-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset
   font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 2px 7px; border-radius: 5px;
   border: 1px solid var(--line);
 }
+.version {
+  flex: none; font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--line);
+  color: var(--muted); background: var(--highlight); cursor: help;
+}
+.version.is-alpha { color: #b5482a; border-color: rgba(214, 90, 60, 0.35); background: rgba(214, 90, 60, 0.08); }
+.version.is-beta { color: #2f6fb3; border-color: rgba(47, 111, 179, 0.35); background: rgba(47, 111, 179, 0.08); }
+[data-theme='dark'] .version.is-alpha { color: #ff9a7a; }
+[data-theme='dark'] .version.is-beta { color: #8cbcf0; }
 .soon {
   flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 3px 8px; border-radius: 20px;
   background: var(--highlight); border: 1px solid var(--line);

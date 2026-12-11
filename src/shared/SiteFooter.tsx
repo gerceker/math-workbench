@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { STAGES, TOOLS, versionLabel } from '../tools';
 import './SiteFooter.css';
 
-// The footer under every page: the author on the left; on the right a note on how the site was
-// made (shown on hover, or on a tap / click, which keeps it open) and the author's GitHub.
+// The footer under every page: the author on the left (and, in a tool, its version); on the right a
+// note on how the site was made (shown on hover, or on a tap / click, which keeps it open) and the
+// author's GitHub.
 
 const EMAIL = 'lim10tech@gmail.com';
 const GITHUB = 'gerceker';
@@ -10,6 +13,8 @@ const GITHUB = 'gerceker';
 export function SiteFooter() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const tool = TOOLS.find((t) => `/${t.path}` === pathname && t.version);
 
   // An open note closes on a click elsewhere or Escape.
   useEffect(() => {
@@ -26,7 +31,14 @@ export function SiteFooter() {
 
   return (
     <footer className="site-foot">
-      <span className="site-foot-name">Emirhan Gerçeker</span>
+      <div className="site-foot-left">
+        <span className="site-foot-name">Emirhan Gerçeker</span>
+        {tool?.version && (
+          <span className="site-foot-ver" title={STAGES[tool.version.stage]}>
+            <span className="site-foot-tool">{tool.name} </span><span className={`is-${tool.version.stage}`}>{versionLabel(tool.version)}</span>
+          </span>
+        )}
+      </div>
       <div className="site-foot-right">
         <div className={`site-info ${open ? 'open' : ''}`} ref={box}>
           <button

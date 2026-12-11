@@ -45,6 +45,25 @@ npm run build    # production build in dist/
 The pages use hash URLs (`…/#/complex`), so they work on GitHub Pages as they are: the server only ever serves
 `index.html`.
 
+## Versions
+
+Each tool has its own version, written `stage-MAJOR.MINOR.PATCH`, kept in `src/tools.ts` and shown on
+its card on the main page and in the footer while it is open (hover for what the stage means).
+
+| Stage | Meaning |
+| --- | --- |
+| `alpha` | Very new: just developed and not tested enough yet |
+| `beta` | Tested, but there are still things to test |
+| stable (the number alone) | Tested and in regular use |
+
+The number: PATCH for fixes, MINOR for new features, MAJOR for changes in how the tool is used or what
+it reads. A tool's stage moves on as it is tested, independently of its number.
+
+| Tool | Version |
+| --- | --- |
+| Complex grapher | `beta-1.0.0` |
+| Vector fields | `alpha-0.0.1` |
+
 ## Deploy (GitHub Pages)
 
 `.github/workflows/deploy.yml` builds the site and publishes it on every push to `main`. Once, in the repository on

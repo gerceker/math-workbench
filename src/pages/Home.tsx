@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { TOOLS, type Tool } from '../tools';
+import { STAGES, TOOLS, versionLabel, type Tool } from '../tools';
 import { useTheme } from '../shared/theme';
 import { Logo, ThemeButton } from '../shared/chrome';
 import { MovedNotice } from './MovedNotice';
@@ -45,6 +45,7 @@ function ToolCard({ tool }: { tool: Tool }) {
         <div className="tool-head">
           <h2>{tool.name}</h2>
           {!tool.page && <span className="soon">Coming soon</span>}
+          {tool.version && <span className={`version is-${tool.version.stage}`} title={STAGES[tool.version.stage]}>{versionLabel(tool.version)}</span>}
         </div>
         <p>{tool.blurb}</p>
         <div className="tool-tags">{tool.tags.map((g) => <span key={g}>{g}</span>)}</div>
