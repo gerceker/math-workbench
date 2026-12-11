@@ -92,7 +92,8 @@ When several heat maps are shown, the first one in the list is drawn. The line's
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag
 a row of them, and each moves with the field as its velocity, dr/dt = F(r) (the first field, on the plane z = … for
 a 3D one), with a fading trail. The bar under the plot shows the clock t, pauses and runs it, sets its speed
-(¼× to 4×), puts every point back where it was dropped (t = 0) and removes them. A point that runs into a place where |F|
+(¼× to 4×), puts every point back where it was dropped (t = 0) and removes them. Up to 400 points
+move at once: past that, a new point takes the place of one that has cracked and gone, or else of the oldest. A point that runs into a place where |F|
 blows up (a source or sink of 1/r, say) cracks into shards and shows an ∞ where it hit for a
 moment; a point that reaches a
 place where F is undefined stops there.

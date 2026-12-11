@@ -33,10 +33,20 @@ type TracerState = {
 };
 
 let nextId = 1;
+/** The most points at once. Past it, a new point takes the place of one that has cracked at a pole
+ *  and gone (the layer lists those in `gone`), or else of the oldest one. */
+const MAX_SEEDS = 400;
+const gone = new Set<number>();
+const withSeed = (seeds: Seed[], seed: Seed) => {
+  if (seeds.length < MAX_SEEDS) return [...seeds, seed];
+  const i = Math.max(0, seeds.findIndex((sd) => gone.has(sd.id)));
+  gone.delete(seeds[i].id);
+  return [...seeds.slice(0, i), ...seeds.slice(i + 1), seed];
+};
 export const useTracers = create<TracerState>()((set) => ({
   dropping: false, seeds: [], running: true, speed: 1, epoch: 0, t: 0,
   setDropping: (dropping) => set({ dropping }),
-  add: (x, y) => set((s) => ({ seeds: s.seeds.length >= 400 ? s.seeds : [...s.seeds, { id: nextId++, x, y }] })),
+  add: (x, y) => set((s) => ({ seeds: withSeed(s.seeds, { id: nextId++, x, y }) })),
   clear: () => set((s) => ({ seeds: [], t: 0, epoch: s.epoch + 1 })),
   restart: () => set((s) => ({ t: 0, epoch: s.epoch + 1, running: true })),
   setRunning: (running) => set({ running }),
@@ -157,7 +167,7 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
       const dtReal = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
       // Follow the seeds: new ones appear, removed ones go, a restart puts all back.
-      if (st.epoch !== epoch) { epoch = st.epoch; pts.clear(); }
+      if (st.epoch !== epoch) { epoch = st.epoch; pts.clear(); gone.clear(); }
       const ids = new Set<number>();
       for (const sd of st.seeds) { ids.add(sd.id); if (!pts.has(sd.id)) pts.set(sd.id, spawn(sd)); }
       for (const id of pts.keys()) if (!ids.has(id)) pts.delete(id);
@@ -222,6 +232,7 @@ export function TracerLayer({ field, view }: { field: Field2D | null; view: Flow
       }
       g.globalAlpha = 1;
       for (const p of pts.values()) {
+        if (p.burst !== null && now - p.burst > INF_END) { gone.add(p.id); continue; }
         const X = ox + p.x * scale, Y = oy - p.y * scale;
         if (X < -40 || Y < -40 || X > w + 40 || Y > h + 40) continue;
         if (p.burst !== null) { drawBurst(g, p, X, Y, now - p.burst, C.marker, C.bg); continue; }

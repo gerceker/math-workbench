@@ -58,7 +58,8 @@ view moves, the last picture is moved along; the lines are traced again once it 
 **Drop points** (Vector mode, top-left bar; Esc leaves it): a click on the plane drops a point there and a drag a
 row of them, and each moves with the field as its velocity, dz/dt = w (or the Pólya field), with a fading trail
 (RK4, in steps of about a pixel). The bar under the plot shows the clock t, pauses and runs it, sets its speed
-(¼× to 4×), puts every point back where it was dropped (t = 0) and removes them. A point that runs into a pole,
+(¼× to 4×), puts every point back where it was dropped (t = 0) and removes them. Up to 400 points
+move at once: past that, a new point takes the place of one that has cracked and gone, or else of the oldest. A point that runs into a pole,
 where |w| blows up, cracks into shards and shows an ∞ where it hit for a
 moment; one that reaches a place where the field is
 undefined stops there. Drop mode and Draw mode take turns.
