@@ -63,7 +63,7 @@ declared ready for the next one, independently of its number.
 | Tool | Version |
 | --- | --- |
 | Complex grapher | `beta-1.6.0` |
-| Vector fields | `alpha-0.7.0` |
+| Vector fields | `alpha-0.8.0` |
 
 ## Deploy (GitHub Pages)
 

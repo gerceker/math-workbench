@@ -10,7 +10,9 @@ import { TracerBar, TracerLayer, tracerGrab } from '../../shared/plot2d/tracers'
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
-import type { CurveItem, FieldItem, VectorItem } from './App';
+import type { CurveItem, FieldItem, HeatItem, VectorItem } from './App';
+import { drawHeat } from './heat';
+import { divergingCss } from '../../shared/colormaps';
 import { curveArrow, sampleCurve } from './curves';
 
 type Probe = { x: number; y: number } | null;
@@ -48,7 +50,7 @@ function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
   return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
 }
 
-export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[] }) {
+export function Plot2D({ fields, curves, vectors, heats }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[] }) {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const theme = useTheme((s) => s.theme);
@@ -56,13 +58,18 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
   const host = useRef<HTMLDivElement>(null);
   const [probe, setProbe] = useState<Probe>(null);
   const [H, setH] = useState(1);
-  const single = fields.length === 1;
+  // div(F) or curl(F): the first one shown is a heat map under the field. Over it the arrows (or
+  // streamlines) of a lone field are drawn in one plain colour, so the two colour scales don't mix.
+  const heat = heats[0] ?? null;
+  const [heatScale, setHeatScale] = useState(1);
+  const plain = theme === 'dark' ? '#f2f2f2' : '#1d2333';
+  const single = fields.length === 1 && !heat;
   const streams = settings.style2d === 'streams';
   const flow = settings.style2d === 'flow';
   // Streamlines and flow follow the first field shown (several would cross each other).
   const first = fields[0];
   const flowField = useMemo(() => (first ? planar(first, settings.zSlice) : null), [first?.fn, settings.zSlice]);
-  const flowLut = useMemo(() => (single || !first ? lut : solidLut(first.color)), [single, first?.color, lut]);
+  const flowLut = useMemo(() => (single || !first ? lut : solidLut(heat && fields.length === 1 ? plain : first.color)), [single, first?.color, lut, heat, plain, fields.length]);
 
   // Streamlines are traced again only when the view or the field changes, and while the view moves
   // (drag, wheel) the last picture is moved along until it has been still for a moment.
@@ -135,8 +142,12 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
+        deps={[fields, curves, vectors, heat, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
         drawUnder={(g, v) => {
+          if (heat) {
+            const hs = drawHeat(g, v, heat.scalar, z0, flow ? 0.55 : 0.8);
+            if (hs !== heatScale) queueMicrotask(() => setHeatScale(hs));
+          }
           if (!fields.length) return;
           const scaleH = settings.colorAuto ? magnitudeScale(fields, v, z0) : settings.colorMax;
           if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
@@ -145,7 +156,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
           if (streams) {
             const f = fields[0];
             const dpr = g.getTransform().a || 1;
-            const look = `${v.w}|${v.h}|${settings.density2d}|${dpr}|${theme}|${z0}|${single ? 'mag' : f.color}|${scaleH}`;
+            const look = `${v.w}|${v.h}|${settings.density2d}|${dpr}|${theme}|${z0}|${single ? 'mag' : heat && fields.length === 1 ? plain : f.color}|${scaleH}`;
             const view = `${v.scale}|${v.ox}|${v.oy}`;
             const c = cache.current;
             const same = !!c && c.fn === f.fn && c.look === look;
@@ -163,7 +174,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
             const ig = img.getContext('2d')!;
             ig.setTransform(dpr, 0, 0, dpr, 0, 0);
             // Several fields: the first one's lines, in its colour (the others would cross them).
-            drawStreamlines(ig, lines, single ? lut : solidLut(f.color), scaleH);
+            drawStreamlines(ig, lines, single ? lut : solidLut(heat && fields.length === 1 ? plain : f.color), scaleH);
             cache.current = { look, view, fn: f.fn, scale: v.scale, ox: v.ox, oy: v.oy, img };
             settle.current.view = view;
             g.drawImage(img, 0, 0, v.w, v.h);
@@ -190,7 +201,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
                 if (m === 0) continue;
                 const len = cell * v.scale * shrink * (settings.scaled ? 0.92 * Math.min(1, m / scaleH) : 0.78);
                 if (len < 1.5) continue;
-                const color = single ? lutCss(lut, sequentialIndex(m, scaleH)) : f.color;
+                const color = single ? lutCss(lut, sequentialIndex(m, scaleH)) : heat && nf === 1 ? plain : f.color;
                 drawArrow(g, v.px(x), v.py(y), Math.atan2(-t[1], t[0]), len, color);
               }
             }
@@ -205,7 +216,14 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
       <TracerBar />
 
       <div className="vf-legend">
-        {single || streams || flow ? (
+        {heat && (
+          <div className="vf-legend-bar">
+            <div className="bar" style={{ background: divergingCss() }} />
+            <div className="ticks"><span>−{fmtNum(heatScale)}</span><span>{heat.label}</span><span>{fmtNum(heatScale)}</span></div>
+          </div>
+        )}
+        {heats.length > 1 && <div className="vf-legend-note">heat map: {heat!.label} (hide it to see {heats[1].label})</div>}
+        {fields.length > 0 && (single || ((streams || flow) && !heat)) ? (
           <div className="vf-legend-bar">
             <div className="bar" style={{ background: single ? sequentialCss(theme) : fields[0]?.color }} />
             <div className="ticks"><span>0</span><span>|F| {fmtNum(H)}</span></div>
@@ -213,7 +231,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         ) : null}
         {!single && fields.length > 0 && (
           <div className="vf-legend-list">
-            {fields.map((f) => <span key={f.key}><i style={{ background: f.color }} />{pretty(f.name)}</span>)}
+            {fields.map((f) => <span key={f.key}><i style={{ background: heat && fields.length === 1 ? plain : f.color }} />{pretty(f.name)}</span>)}
             {(streams || flow) && <span className="vf-legend-note">{streams ? 'streamlines' : 'flow'} of {pretty(fields[0].name)}</span>}
           </div>
         )}
@@ -225,10 +243,10 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         )}
         {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}
         {curves.some((c) => c.dim === 3) && <div className="vf-legend-note">3D curves: seen from above (x, y)</div>}
-        {!fields.length && !curves.length && !vectors.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
 
-      <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} polar={!!settings.polar} />
+      <ProbeCard probe={probe} fields={fields} heats={heats} z={z0} scale={settings.range} polar={!!settings.polar} />
     </div>
   );
 }
@@ -337,17 +355,24 @@ function solidLut(css: string): Float32Array {
 const fmtVec = (v: number[]) => `(${v.map(fmtNum).join(', ')})`;
 
 /** The values at the pointer: F, |F|, ∇·F and ∇×F of each shown field. */
-function ProbeCard({ probe, fields, z, scale, polar }: { probe: Probe; fields: FieldItem[]; z: number; scale: number; polar: boolean }) {
-  if (!probe || !fields.length) {
-    return <div className="vf-probe idle">{fields.length ? 'Hover the plane to read the field' : ''}</div>;
+function ProbeCard({ probe, fields, heats, z, scale, polar }: { probe: Probe; fields: FieldItem[]; heats: HeatItem[]; z: number; scale: number; polar: boolean }) {
+  if (!probe || !(fields.length || heats.length)) {
+    return <div className="vf-probe idle">{fields.length || heats.length ? 'Hover the plane to read the field' : ''}</div>;
   }
   const t: [number, number, number] = [0, 0, 0];
   return (
     <div className="vf-probe">
-      <div className="vf-probe-at">at ({fmtNum(probe.x)}, {fmtNum(probe.y)}{fields.some((f) => f.dim === 3) ? `, ${fmtNum(z)}` : ''})</div>
+      <div className="vf-probe-at">at ({fmtNum(probe.x)}, {fmtNum(probe.y)}{fields.some((f) => f.dim === 3) || heats.some((h) => h.dim === 3) ? `, ${fmtNum(z)}` : ''})</div>
       {polar && (
         <div className="vf-probe-at">r = {fmtNum(Math.hypot(probe.x, probe.y))}, θ = {fmtNum(Math.atan2(probe.y, probe.x) / Math.PI)}π</div>
       )}
+      {heats.slice(0, 3).map((h) => {
+        // ∇·F of a field shown is in that field's own rows below.
+        if (fields.some((f) => h.label === `∇·${pretty(f.name)}` || (f.dim === 2 && h.label === `∇×${pretty(f.name)}`))) return null;
+        let s = NaN;
+        try { s = h.scalar(probe.x, probe.y, z); } catch { s = NaN; }
+        return <Row key={h.key} k={h.label} v={Number.isFinite(s) ? fmtNum(s) : 'undefined'} />;
+      })}
       {fields.slice(0, 3).map((f) => {
         const ok = f.fn(probe.x, probe.y, z, t);
         const dc = ok ? divCurl(f.fn, f.dim, probe.x, probe.y, z, scale) : null;

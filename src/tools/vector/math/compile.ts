@@ -16,6 +16,9 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //   a vector     a = (2, 1)   a = 2 î + ĵ      (a constant with a lowercase name: one arrow from the
 //                                              origin; with a capital, F = (1, 0), a uniform field)
 //                vectors add, subtract and scale: F = a + (−y, x), G = 2F, H = F / |F|
+//   div, curl    div(F), curl(F), also div(F(x, y, z)), ∇·F, ∇×F, D = div(F), G = curl(F): the
+//                divergence (a number at each point: a heat map) and the curl (in 2D the number
+//                ∂v/∂x − ∂u/∂y, a heat map; in 3D a new field). Worked out numerically.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -39,7 +42,13 @@ export type LineResult =
   | { kind: 'curve'; name: string; dim: 2 | 3; fn: CurveFn; param: string }
   | { kind: 'value'; name: string; value: number; slider: boolean }
   | { kind: 'variable'; name: string }
-  | { kind: 'function'; name: string; params: string[] };
+  | { kind: 'function'; name: string; params: string[] }
+  /** div(F) or curl(F). scalar: the divergence, or the curl's z component (the 2D curl), at each
+   *  point; fn: the curl as a field (3D), null for div. dim: that of F. */
+  | { kind: 'calc'; op: 'div' | 'curl'; name: string; of: string; dim: 2 | 3; scalar: ScalarFn; fn: FieldFn | null };
+
+/** A number at each point of space; NaN where it is not defined. */
+export type ScalarFn = (x: number, y: number, z: number) => number;
 
 type Env = { x: number; y: number; z: number; args: number[] };
 type Fn = (e: Env) => number;
@@ -101,6 +110,24 @@ function delimited(d: Json[]): Json[] {
   const inner = d[1];
   if (inner === undefined) return [];
   return head(inner) === 'Sequence' && isArr(inner) ? inner.slice(1) : [inner];
+}
+
+const CALC = new Set(['div', 'curl']);
+/** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of. */
+function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json } | null {
+  if (head(j) !== 'InvisibleOperator' || !isArr(j)) return null;
+  const parts = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
+  const op = parts.length === 2 ? nameOf(parts[0]) : null;
+  if (!op || !CALC.has(op)) return null;
+  let arg = parts[1];
+  if (head(arg) === 'Delimiter' && isArr(arg)) {
+    const items = delimited(arg);
+    if (items.length === 1) arg = items[0];
+  }
+  // F(x, y, z): the field F itself.
+  const call = callOf(arg);
+  if (call && call.args.length && call.args.every((a) => { const n = nameOf(a); return n !== null && AXES.has(n); })) arg = call.name;
+  return { op: op as 'div' | 'curl', arg };
 }
 
 /** The unit vector a node is (i, \hat i, \vec i, bold i), or null. */
@@ -180,6 +207,7 @@ function unitSum(j: Json, vecs?: Set<string>): Json[] | null {
 const isCall = (n: string | null, funcs?: { has(n: string): boolean }) => !!n && (!!funcs?.has(n) || !!WORD[n] || !!UNARY[n]);
 
 function components(j: Json, vecs?: Set<string>, funcs?: { has(n: string): boolean }): Json[] | null {
+  if (calcOf(j)) return null;
   if (head(j) === 'Delimiter' && isArr(j)) {
     const items = delimited(j);
     if (items.length === 2 || items.length === 3) return items;
@@ -227,6 +255,8 @@ function productIsVec(factors: Json[], vecs: Set<string>, funcs: Map<string, unk
 /** Whether an expression is a vector (from its form, and the names that are vectors): a list or
  *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
 function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
+  const c = calcOf(j);
+  if (c) return c.op === 'curl';
   if (components(j, vecs, funcs)) return true;
   const n = nameOf(j);
   if (n !== null) return vecs.has(n);
@@ -265,6 +295,11 @@ function normalize(latex: string) {
     // as the subscript (a_{1 = (1, 1)}).
     .replace(/_\s*([a-zA-Z0-9]|\\[a-zA-Z]+)/g, '_{$1}')
     .replace(/\\differentialD\s*/g, 'd')
+    // ∇·F and ∇×F: div and curl. And div, curl typed as letters (d î v: the i was taken for î).
+    .replace(/\\nabla\s*(?:\\cdot|\\bullet|\\circ)\s*/g, '\\operatorname{div}')
+    .replace(/\\nabla\s*\\times\s*/g, '\\operatorname{curl}')
+    .replace(/(?<![\\{a-zA-Z])d\s*(?:i|\\ui)\s*v(?![a-zA-Z}])/g, '\\operatorname{div}')
+    .replace(/(?<![\\{a-zA-Z])c\s*u\s*r\s*l(?![a-zA-Z}])/g, '\\operatorname{curl}')
     // × (cross product): a mark in the product, see CROSS.
     .replace(/\\times(?![a-zA-Z])\s*/g, `\\cdot\\operatorname{${CROSS}}\\cdot `)
     // Compute Engine reads arcoth as Arccot; spell it as an inverse so it means artanh(1/x).
@@ -406,7 +441,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       continue;
     }
     const map = d.kind === 'assign' ? vars : funcs;
-    if (WORD[d.name] || UNARY[d.name]) { L.error = `${d.name} is a built-in function`; continue; }
+    if (WORD[d.name] || UNARY[d.name] || CALC.has(d.name)) { L.error = `${d.name} is a built-in function`; continue; }
     map.set(d.name, L);
   }
   // a = … lines that are vectors: written as one, or built from other vectors (G = 2a), in any order.
@@ -504,6 +539,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (n === CROSS) throw new Error('× goes between two vectors: a × b');
+      if (CALC.has(n)) throw new Error(`${n} takes a field: ${n}(F)`);
       if (assumed.has(n)) return () => 1;
       throw new UndefinedName(n);
     }
@@ -545,7 +581,12 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       case 'Max': case 'Min': { const fs = args.map((a) => node(a, params)); const m = h === 'Max' ? Math.max : Math.min; return (e) => m(...fs.map((f) => f(e))); }
       case 'Mod': { const a = sub(0), b = sub(1); return (e) => { const x = a(e), m = b(e); return x - m * Math.floor(x / m); }; }
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
-      case 'InvisibleOperator': return invisible(args, params);
+      case 'InvisibleOperator': {
+        const c = calcOf(j);
+        if (c?.op === 'div') return divergence(c.arg, params);
+        if (c) throw new Error('curl F is a vector: |curl F| is its length');
+        return invisible(args, params);
+      }
       case 'Abs': {
         // |a| of a vector: its length.
         if (args.length === 1 && isVec(args[0], vecNames(), funcs)) {
@@ -610,6 +651,9 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       const fs = comps.map((c) => node(c, params));
       return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
     }
+    const c = calcOf(j);
+    if (c?.op === 'curl') return curlOf(c.arg, params);
+    if (c) throw new Error('div F is a number at each point, not a vector');
     const n = nameOf(j);
     if (n !== null && vecLines.has(n) && !params.includes(n)) return compileVec(n);
     if (n !== null && curveNames.has(n)) throw new Error(`${n} is a curve: it can't be used in another line yet`);
@@ -654,6 +698,42 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       }
     }
     throw new Error("Can't read this as a vector");
+  }
+
+  /** The vector div or curl is taken of, compiled (it has to be one). */
+  function calcArg(arg: Json, params: string[], op: string): Vec {
+    const n = nameOf(arg);
+    if (n !== null && !vecLines.has(n) && !vars.has(n) && !funcs.has(n) && !curveNames.has(n) && !params.includes(n)) {
+      throw new Error(`“${nameLabel(n)}” is not defined: write the field first, ${n} = (u, v)`);
+    }
+    if (!isVec(arg, vecNames(), funcs)) throw new Error(`${op} takes a vector field: ${op}(F), ${op}(F(x, y, z)) or ${op}((u, v, w))`);
+    return vec(arg, params);
+  }
+  /** ∂f/∂(axis) by central differences, with a step that grows with the coordinate. */
+  function partial(f: Fn, axis: 'x' | 'y' | 'z'): Fn {
+    const p: Env = { x: 0, y: 0, z: 0, args: [] }, q: Env = { x: 0, y: 0, z: 0, args: [] };
+    return (e) => {
+      const h = 1e-5 * Math.max(1, Math.abs(e[axis]));
+      p.x = q.x = e.x; p.y = q.y = e.y; p.z = q.z = e.z; p.args = q.args = e.args;
+      p[axis] += h; q[axis] -= h;
+      return (f(p) - f(q)) / (2 * h);
+    };
+  }
+  /** ∂u/∂x + ∂v/∂y (+ ∂w/∂z). */
+  function divergence(arg: Json, params: string[]): Fn {
+    const v = calcArg(arg, params, 'div');
+    const ds = [partial(v.fs[0], 'x'), partial(v.fs[1], 'y'), ...(v.dim === 3 ? [partial(v.fs[2], 'z')] : [])];
+    return (e) => { let s = 0; for (const d of ds) s += d(e); return s; };
+  }
+  /** (∂w/∂y − ∂v/∂z, ∂u/∂z − ∂w/∂x, ∂v/∂x − ∂u/∂y): a 3D vector (for a 2D field, (0, 0, ∂v/∂x − ∂u/∂y)). */
+  function curlOf(arg: Json, params: string[]): Vec {
+    const v = calcArg(arg, params, 'curl');
+    const [u, w, s] = v.fs;
+    const vx = partial(w, 'x'), uy = partial(u, 'y');
+    const zc: Fn = (e) => vx(e) - uy(e);
+    if (v.dim === 2) return { dim: 3, fs: [ZERO, ZERO, zc] };
+    const sy = partial(s, 'y'), wz = partial(w, 'z'), uz = partial(u, 'z'), sx = partial(s, 'x');
+    return { dim: 3, fs: [(e) => sy(e) - wz(e), (e) => uz(e) - sx(e), zc] };
   }
 
   /** A product written with · and ×, of numbers and vectors (see productIsVec): × first, then left
@@ -751,6 +831,22 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     if (param) {
       const { fn, dim } = curve(d.expr, param);
       return { kind: 'curve', name: d.kind === 'expr' ? nextName('C', L) : d.name, dim, fn, param };
+    }
+    const c = d.kind !== 'func' ? calcOf(d.expr) : null;
+    if (c) {
+      const src = calcArg(c.arg, [], c.op);
+      const of = nameOf(c.arg) ?? '';
+      const env: Env = { x: 0, y: 0, z: 0, args: [] };
+      const name = d.kind === 'assign' ? d.name : '';
+      if (c.op === 'div') {
+        const f = divergence(c.arg, []);
+        const scalar: ScalarFn = (x, y, z) => { env.x = x; env.y = y; env.z = z; return f(env); };
+        return { kind: 'calc', op: 'div', name, of, dim: src.dim, scalar, fn: null };
+      }
+      const { fn } = field(d.expr);
+      const zc = curlOf(c.arg, []).fs[2];
+      const scalar: ScalarFn = (x, y, z) => { env.x = x; env.y = y; env.z = z; return zc(env); };
+      return { kind: 'calc', op: 'curl', name, of, dim: src.dim, scalar, fn };
     }
     if (d.kind === 'expr') {
       if (isVec(d.expr, vecNames(), funcs)) {
@@ -864,6 +960,11 @@ export function divCurl(fn: FieldFn, dim: 2 | 3, x: number, y: number, z: number
   const div = dx[0] + dy[1] + (dim === 3 ? dz[2] : 0);
   const curl: [number, number, number] = [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]];
   return { div, curl };
+}
+
+/** How a div or curl line is named in the legend and probe: its own name (D = div F), else ∇·F, ∇×F. */
+export function calcLabel(r: { op: 'div' | 'curl'; name: string; of: string }) {
+  return r.name ? prettyName(r.name) : `${r.op === 'div' ? '∇·' : '∇×'}${r.of ? prettyName(r.of) : 'F'}`;
 }
 
 const SUB: Record<string, string> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };

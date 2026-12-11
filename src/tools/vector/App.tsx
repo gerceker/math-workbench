@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useStore } from './store';
 import { decorateVectors } from './math/decorate';
 import { vectorDrag, type VectorDrag } from './math/drag';
-import { compileProgram, type CurveFn, type FieldFn, type LineResult } from './math/compile';
+import { calcLabel, compileProgram, type CurveFn, type FieldFn, type LineResult, type ScalarFn } from './math/compile';
 import { useTheme } from '../../shared/theme';
 import { CURVE_COLORS } from '../../shared/palette';
 import { Logo, ThemeButton } from '../../shared/chrome';
@@ -18,6 +18,9 @@ export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; co
  *  line is written out in numbers, so dragging it on the plane can rewrite the line. */
 export type VectorItem = { key: string; name: string; line: number; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null };
 /** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
+/** div(F) or curl(F) drawn as a heat map (2D view; in 3D only div, curl is a field there). The
+ *  value at each point is scalar: the divergence, or the curl's z component. */
+export type HeatItem = { key: string; label: string; op: 'div' | 'curl'; dim: 2 | 3; scalar: ScalarFn; line: number };
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
 export default function App() {
@@ -37,7 +40,7 @@ export default function App() {
   // Names that hold vectors are written bold with an arrow (and others plain) in every line, the one
   // being typed in too (its caret stays put: see caretKey in the Sidebar).
   useEffect(() => {
-    const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve') && r.name ? [r.name] : []));
+    const names = new Set(results.flatMap((r) => (r.kind === 'vector' || r.kind === 'field' || r.kind === 'curve' || (r.kind === 'calc' && r.op === 'curl')) && r.name ? [r.name] : []));
     const { rows, setLatex } = useStore.getState();
     for (const r of rows) {
       const d = decorateVectors(r.latex, names);
@@ -50,12 +53,19 @@ export default function App() {
   const fields: FieldItem[] = [];
   const curves: CurveItem[] = [];
   const vectors: VectorItem[] = [];
+  const heats: HeatItem[] = [];
   let n = 0;
   results.forEach((r, i) => {
-    if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector') return;
+    if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector' && r.kind !== 'calc') return;
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
+    if (r.kind === 'calc') {
+      // In 3D the curl is a field of its own; the divergence (and in 2D the curl) a heat map.
+      if (r.fn && view === '3d') fields.push({ key: row.id, name: calcLabel(r), dim: 3, fn: r.fn, color, line: i + 1 });
+      else heats.push({ key: row.id, label: calcLabel(r), op: r.op, dim: r.dim, scalar: r.scalar, line: i + 1 });
+      return;
+    }
     if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, line: i + 1, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
     else if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
     else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
@@ -67,7 +77,7 @@ export default function App() {
       <div className="vf-workspace">
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} dim={fields[0]?.dim ?? 3} />
         <main className="vf-stage">
-          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} />}
+          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} />}
           <Controls fields={fields} vectors={vectors.length > 0} />
         </main>
       </div>

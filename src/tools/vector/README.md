@@ -61,6 +61,20 @@ the colour scale of |F| (picked from what is in view while **Zoom scales colour*
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
 and its floor grid), arrow length ∝ |F|, and the built-in constants.
 
+**Divergence and curl**: a line `div(F)` or `curl(F)` (typed as words, or from the Functions panel; also
+`div(F(x, y, z))`, `∇·F`, `∇×F`, and named, `D = div(F)`, `G = curl(F)`) works the field out numerically at
+every point:
+
+- 2D view: a heat map under the arrows, blue where negative, pale near 0, red where positive, on a scale
+  symmetric about 0 taken from the view. `div F` is ∂u/∂x + ∂v/∂y (+ ∂w/∂z); `curl F` of a 2D field is
+  ∂v/∂x − ∂u/∂y, of a 3D field its z part (on the plane z = …). Over a heat map a lone field's arrows are drawn
+  in one plain colour; hovering shows the value at the pointer.
+- 3D view: `div F` fills the box with dots coloured the same way, clearer the nearer the value is to 0, so
+  the box can be looked through (a 2D field's: one layer at z = 0). `curl F` is a new field, drawn with arrows
+  like any other, and a named one (`G = curl(F)`) can be used in other lines.
+
+When several heat maps are shown, the first one in the list is drawn. The line's swatch hides it.
+
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag
 a row of them, and each moves with the field as its velocity, dr/dt = F(r) (the first field, on the plane z = … for
 a 3D one), with a fading trail. The bar under the plot shows the clock t, pauses and runs it, sets its speed
@@ -133,6 +147,8 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
+| `heat.ts` | div and curl heat maps: the colour scale and the 2D picture |
+| `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
 | `SettingsPanel.tsx` | The settings under the list's header (view size, colour scale, density, grid, constants) |
 

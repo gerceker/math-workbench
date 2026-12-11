@@ -6,10 +6,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
 import { SCENE } from '../../shared/palette';
-import { SEQUENTIAL_LUT, sequentialCss, sequentialIndex } from '../../shared/colormaps';
+import { SEQUENTIAL_LUT, divergingCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { Labels, type LabelItem } from '../../shared/plot3d/Labels';
 import { fmtNum } from '../../shared/format';
-import type { CurveItem, FieldItem, VectorItem } from './App';
+import type { CurveItem, FieldItem, HeatItem, VectorItem } from './App';
+import { HeatCloud } from './HeatCloud';
 import { curveArrow, sampleCurve, type P3 } from './curves';
 import { prettyName } from './math/compile';
 
@@ -42,7 +43,10 @@ function arrowGeometry() {
   return g;
 }
 
-export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[] }) {
+export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[] }) {
+  // div(F): the first one shown fills the box with coloured dots.
+  const heat = heats[0] ?? null;
+  const [heatScale, setHeatScale] = useState(1);
   const settings = useStore((s) => s.settings);
   const theme = useTheme((s) => s.theme);
   const C = SCENE[theme];
@@ -148,6 +152,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
               scaled={settings.scaled} color={single ? null : f.color} lut={SEQUENTIAL_LUT[theme]}
             />
           ))}
+        {heat && <HeatCloud heat={heat} S={S} center={[cx, cy, cz]} k={k} z0={z0} density={n} onScale={setHeatScale} />}
         {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
         {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} point={settings.vectorStyle === 'point'} />)}
         <Labels items={labels} />
@@ -156,6 +161,13 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
       </Canvas>
 
       <div className="vf-legend">
+        {heat && (
+          <div className="vf-legend-bar">
+            <div className="bar" style={{ background: divergingCss() }} />
+            <div className="ticks"><span>−{fmtNum(heatScale)}</span><span>{heat.label}</span><span>{fmtNum(heatScale)}</span></div>
+          </div>
+        )}
+        {heat && <div className="vf-legend-note">{heat.dim === 2 ? `${heat.label} on the plane z = 0${z0 === null ? ', outside the box' : ''}` : 'dots near 0 are clear: drag to look through'}</div>}
         {(single || (flow && fields.length > 0)) && (
           <div className="vf-legend-bar">
             <div className="bar" style={{ background: single ? sequentialCss(theme) : fields[0].color }} />
@@ -175,7 +187,7 @@ export function Plot3D({ fields, curves, vectors }: { fields: FieldItem[]; curve
           </div>
         )}
         {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
-        {!fields.length && !curves.length && !vectors.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
       <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>

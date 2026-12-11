@@ -116,6 +116,14 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
     >
       <div className="vf-card-rail" {...sort.handle}>
         <span className="vf-card-index">{String(index + 1).padStart(2, '0')}</span>
+        {kind === 'calc' && (
+          <button
+            className={`vf-swatch heat ${row.hidden ? 'off' : ''}`}
+            title={row.hidden ? 'Show this heat map' : 'Hide this heat map'}
+            aria-pressed={!row.hidden}
+            onClick={() => toggleHidden(row.id)}
+          />
+        )}
         {kind === 'field' && (
           <button
             className={`vf-swatch ${row.hidden ? 'off' : ''} ${single ? 'magnitude' : ''}`}
@@ -179,6 +187,14 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
         {kind === 'field' && (
           <div className="vf-meta">
             {result.dim}D field · {prettyName(result.name)}
+            {row.hidden && ' · hidden'}
+          </div>
+        )}
+        {kind === 'calc' && (
+          <div className="vf-meta">
+            {result.op === 'div'
+              ? `divergence${result.of ? ` of ${prettyName(result.of)}` : ''} · heat map`
+              : `curl${result.of ? ` of ${prettyName(result.of)}` : ''} · heat map in 2D${result.dim === 2 ? ' (∂v/∂x − ∂u/∂y)' : ' (its z part)'}, a field in 3D`}
             {row.hidden && ' · hidden'}
           </div>
         )}

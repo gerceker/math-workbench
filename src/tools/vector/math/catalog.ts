@@ -16,6 +16,8 @@ export const CATALOG: CatalogGroup[] = [
       item(HAT_SHOWN('k'), HAT('k'), 'unit vector k̂, along z'),
       item('\\square\\cdot\\square', '#0\\cdot #?', 'dot product a · b: a number (type *)'),
       item('\\square\\times\\square', '#0\\times #?', 'cross product a × b: a 3D vector (type cross)'),
+      item(op('div'), call(op('div')), 'divergence div F = ∂u/∂x + ∂v/∂y + ∂w/∂z: a heat map (type div; also ∇·F)'),
+      item(op('curl'), call(op('curl')), 'curl F: in 2D ∂v/∂x − ∂u/∂y as a heat map, in 3D a new field (type curl; also ∇×F)'),
     ],
   },
   {
