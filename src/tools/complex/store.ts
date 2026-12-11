@@ -36,6 +36,8 @@ export type Settings = {
   wCenterX: number; // z → w mode: centre and half-width of the w plane (the z plane uses centerX/Y, range)
   wCenterY: number;
   wRange: number;
+  /** 2D views: a polar grid with r and θ readouts instead of the square one. */
+  polar: boolean;
   /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
   constantsOff: string[];
 };
@@ -85,7 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true,
   arrowDensity: 24, arrowScale: false, polya: false, vectorStyle: 'arrows', centerX: 0, centerY: 0,
   tMin: 0, tMax: 2 * Math.PI, paramOrder: 'txy', curveShadow: true, curveShadowX: true, curveShadowY: true,
-  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [],
+  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false,
 };
 
 export const useStore = create<State>()(

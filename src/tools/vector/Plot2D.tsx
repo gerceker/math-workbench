@@ -228,7 +228,7 @@ export function Plot2D({ fields, curves, vectors }: { fields: FieldItem[]; curve
         {!fields.length && !curves.length && !vectors.length && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
 
-      <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} />
+      <ProbeCard probe={probe} fields={fields} z={z0} scale={settings.range} polar={!!settings.polar} />
     </div>
   );
 }
@@ -337,7 +337,7 @@ function solidLut(css: string): Float32Array {
 const fmtVec = (v: number[]) => `(${v.map(fmtNum).join(', ')})`;
 
 /** The values at the pointer: F, |F|, ∇·F and ∇×F of each shown field. */
-function ProbeCard({ probe, fields, z, scale }: { probe: Probe; fields: FieldItem[]; z: number; scale: number }) {
+function ProbeCard({ probe, fields, z, scale, polar }: { probe: Probe; fields: FieldItem[]; z: number; scale: number; polar: boolean }) {
   if (!probe || !fields.length) {
     return <div className="vf-probe idle">{fields.length ? 'Hover the plane to read the field' : ''}</div>;
   }
@@ -345,6 +345,9 @@ function ProbeCard({ probe, fields, z, scale }: { probe: Probe; fields: FieldIte
   return (
     <div className="vf-probe">
       <div className="vf-probe-at">at ({fmtNum(probe.x)}, {fmtNum(probe.y)}{fields.some((f) => f.dim === 3) ? `, ${fmtNum(z)}` : ''})</div>
+      {polar && (
+        <div className="vf-probe-at">r = {fmtNum(Math.hypot(probe.x, probe.y))}, θ = {fmtNum(Math.atan2(probe.y, probe.x) / Math.PI)}π</div>
+      )}
       {fields.slice(0, 3).map((f) => {
         const ok = f.fn(probe.x, probe.y, z, t);
         const dc = ok ? divCurl(f.fn, f.dim, probe.x, probe.y, z, scale) : null;

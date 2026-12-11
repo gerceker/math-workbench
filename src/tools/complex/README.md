@@ -151,6 +151,10 @@ npm run build    # production build in dist/
 Light theme by default; the sun/moon button in the top bar switches to dark (saved in localStorage).
 UI colours are CSS variables in `styles.css` (`[data-theme='dark']`); scene and canvas colours are in `theme.ts`.
 
+**Polar grid** (2D modes: Vector, Domain, Plane, z → w, Real): the two buttons under the zoom buttons switch the
+grid between Cartesian (squares) and polar (circles |z| = const, rays every 15°, r and θ labels). In polar the
+probe also shows |z| and arg z of the point (r and θ in Real mode), and arg w in z → w. The setting is saved.
+
 A line of the list is moved up or down by dragging its number (01, 02, …); the empty line at the end stays last.
 
 ## Phones

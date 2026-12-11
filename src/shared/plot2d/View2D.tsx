@@ -11,6 +11,8 @@ import { fmtNum } from '../format';
  *  plane's), and whether the grid is drawn. */
 export type ViewSettings = {
   centerX: number; centerY: number; range: number; grid: boolean;
+  /** A polar grid (circles r = const, rays θ = const, r and θ labels) instead of the square one. */
+  polar?: boolean;
   wCenterX?: number; wCenterY?: number; wRange?: number;
 };
 
@@ -117,7 +119,9 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
     const { px, py, x0, x1, y0, y1 } = view;
 
     const { step, minor } = niceStep(R);
-    if (settings.grid) {
+    const polar = !!settings.polar;
+    if (settings.grid && polar) drawPolarGrid(g, view, step, minor);
+    else if (settings.grid) {
       g.lineWidth = 1;
       for (const [st, color] of [[minor, C.gridMinor], [step, C.gridMajor]] as const) {
         g.strokeStyle = color;
@@ -152,14 +156,15 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
     g.textAlign = 'center';
     g.textBaseline = 'top';
     const labelY = Math.min(Math.max(oy + 5, 4), size.h - 16);
-    for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
+    if (polar) drawPolarLabels(g, view, step);
+    else for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
       const t = tidy(k * step);
       if (t !== 0 && px(t) > 12 && px(t) < size.w - 12) outlined(g, C, fmtNum(t), px(t), labelY);
     }
     g.textAlign = 'right';
     g.textBaseline = 'middle';
     const labelX = Math.min(Math.max(ox - 6, 40), size.w - 4);
-    for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
+    if (!polar) for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
       const t = tidy(k * step);
       if (t !== 0) outlined(g, C, real ? fmtNum(t) : imLabel(t), labelX, py(t));
     }
@@ -269,6 +274,90 @@ export function View2DCanvas({ settings, onPan, drawUnder, drawOver, marker, onH
       onPointerLeave={(e) => e.pointerType !== 'touch' && !drag.current && onHover(null)}
     />
   );
+}
+
+/** The nearest and farthest distance from 0 to the visible rectangle (data units). */
+function radiusSpan(v: View2D) {
+  const dx = v.x0 > 0 ? v.x0 : v.x1 < 0 ? -v.x1 : 0;
+  const dy = v.y0 > 0 ? v.y0 : v.y1 < 0 ? -v.y1 : 0;
+  const rMax = Math.max(Math.hypot(v.x0, v.y0), Math.hypot(v.x0, v.y1), Math.hypot(v.x1, v.y0), Math.hypot(v.x1, v.y1));
+  return { rMin: Math.hypot(dx, dy), rMax };
+}
+
+const RAY_MINOR = Math.PI / 12, RAY_MAJOR = Math.PI / 6; // rays every 15°, stronger every 30°
+
+/** Polar grid: circles r = const (minor and major, as the square grid's lines) and rays θ = const. */
+function drawPolarGrid(g: CanvasRenderingContext2D, v: View2D, step: number, minor: number) {
+  const { rMin, rMax } = radiusSpan(v);
+  g.lineWidth = 1;
+  for (const [st, color] of [[minor, v.C.gridMinor], [step, v.C.gridMajor]] as const) {
+    g.strokeStyle = color;
+    g.beginPath();
+    const k0 = Math.max(1, Math.ceil(rMin / st)), k1 = Math.floor(rMax / st);
+    for (let k = k0; k <= k1 && k - k0 < 600; k++) {
+      const r = k * st * v.scale;
+      g.moveTo(v.ox + r, v.oy);
+      g.arc(v.ox, v.oy, r, 0, Math.PI * 2);
+    }
+    g.stroke();
+  }
+  const reach = rMax * v.scale, from = rMin * v.scale;
+  for (const [st, color] of [[RAY_MINOR, v.C.gridMinor], [RAY_MAJOR, v.C.gridMajor]] as const) {
+    g.strokeStyle = color;
+    g.beginPath();
+    for (let k = 0; k * st < Math.PI * 2 - 1e-9; k++) {
+      const a = k * st, c = Math.cos(a), sn = -Math.sin(a); // screen y grows downwards
+      g.moveTo(v.ox + c * from, v.oy + sn * from);
+      g.lineTo(v.ox + c * reach, v.oy + sn * reach);
+    }
+    g.stroke();
+  }
+}
+
+/** θ as a multiple of π: π/6, 2π/3, … (θ in [0, 2π), a multiple of π/6). */
+function angleLabel(k: number) {
+  if (k === 0) return '0';
+  const d = 6, gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const q = gcd(k, d), n = k / q, m = d / q;
+  return `${n === 1 ? '' : n}π${m === 1 ? '' : `/${m}`}`;
+}
+
+/** Polar labels: r at each major circle along one ray (θ = 0 when 0 is in view, else the ray through
+ *  the middle of the view), and θ at the end of each major ray, just inside the view's edge. */
+function drawPolarLabels(g: CanvasRenderingContext2D, v: View2D, step: number) {
+  const { rMin, rMax } = radiusSpan(v);
+  const inView = rMin === 0;
+  const mid = { x: (v.x0 + v.x1) / 2, y: (v.y0 + v.y1) / 2 };
+  const phi = inView ? 0 : Math.atan2(mid.y, mid.x);
+  g.fillStyle = v.C.tick;
+  g.textAlign = 'center';
+  g.textBaseline = 'top';
+  for (let k = Math.max(1, Math.ceil(rMin / step)); k * step <= rMax; k++) {
+    const r = tidy(k * step);
+    const X = v.px(r * Math.cos(phi)), Y = v.py(r * Math.sin(phi));
+    if (X > 12 && X < v.w - 12 && Y > 4 && Y < v.h - 16) outlined(g, v.C, fmtNum(r), X, Y + 5);
+  }
+  // θ labels on each major ray, on a circle well inside the view, or nearer where the ray leaves it
+  // first. The box keeps clear of the overlays: the bar at the top, the zoom column on the right.
+  const L = 24, T = 64, Rt = v.w - 60, B = v.h - 24;
+  const R = Math.min(v.w, v.h) * 0.42;
+  g.font = 'italic 12px "Times New Roman", serif';
+  g.textBaseline = 'middle';
+  for (let k = 0; k < 12; k++) {
+    const a = k * RAY_MAJOR, dx = Math.cos(a), dy = -Math.sin(a);
+    let t0 = 0, t1 = R;
+    for (const [p, d, lo, hi] of [[v.ox, dx, L, Rt], [v.oy, dy, T, B]] as const) {
+      if (Math.abs(d) < 1e-12) { if (p < lo || p > hi) { t1 = -1; break; } continue; }
+      const ta = (lo - p) / d, tb = (hi - p) / d;
+      t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+    }
+    if (!(t1 > t0) || t1 < 30) continue;
+    // θ = 0 and π lie on the x axis: lift those above it, clear of the r labels under it.
+    const X = v.ox + dx * t1, Y = v.oy + dy * t1 - (k % 6 === 0 ? 9 : 0);
+    g.textAlign = dx > 0.3 ? 'right' : dx < -0.3 ? 'left' : 'center';
+    outlined(g, v.C, angleLabel(k), X, Y);
+  }
+  g.font = '10.5px "JetBrains Mono", monospace';
 }
 
 /** Text with a background-coloured outline so it stays readable over lines. */

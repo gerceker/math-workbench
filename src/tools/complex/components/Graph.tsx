@@ -1,3 +1,4 @@
+import { CoordSwitch } from '../../../shared/plot2d/CoordSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
@@ -267,6 +268,8 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
   const realMode = mode.kind === 'real';
   const domainMode = mode.kind === 'domain';
   const zwMode = mode.kind === 'zw';
+  const is2D = mode.kind === 'vector' || planeMode || realMode || domainMode || zwMode;
+  const polar = is2D && !!settings.polar;
   const [zwProbe, setZwProbe] = useState<ZWProbe | null>(null);
   useEffect(() => setZwProbe(null), [zwMode]);
   const onRealProbe = useCallback(
@@ -349,6 +352,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
         <button title="Reset view and domain" onClick={resetView}>
           <Icon d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
         </button>
+        {is2D && <CoordSwitch polar={!!settings.polar} onChange={(polar) => useStore.getState().setSettings({ polar })} />}
       </div>
 
       {curveMode || planeMode || zwMode ? <ParamBar variant={zwMode ? 'zw' : planeMode ? 'plane' : 'curve'} /> : <div className="badge-row"><div className="domain-badge">
@@ -435,8 +439,10 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
             <div className="probe-title">{zwProbe.label}{zwProbe.wLabel && ` → ${zwProbe.wLabel}`}</div>
             {zwProbe.t !== undefined && <ProbeRow k="t" v={fmtT(zwProbe.t)} />}
             <ProbeRow k="z" v={fmtComplex(zwProbe.z)} />
+            {polar && <PolarRows x={zwProbe.z.re} y={zwProbe.z.im} r="|z|" theta="arg z" />}
             {zwProbe.w && <ProbeRow k="w" v={fmtComplex(zwProbe.w)} />}
             {zwProbe.w && <ProbeRow k="|w|" v={fmtNum(Math.hypot(zwProbe.w.re, zwProbe.w.im))} />}
+            {zwProbe.w && polar && <ProbeRow k="arg w" v={fmtArg(zwProbe.w.re, zwProbe.w.im)} />}
           </>
         ) : (
           <span>Hover a curve, its image or a number to probe it</span>
@@ -446,28 +452,30 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
             <ProbeRow k="t" v={fmtT(probe.t)} />
             <ProbeRow k="z" v={fmtComplex(probe.w)} />
             <ProbeRow k="|z|" v={fmtNum(Math.hypot(probe.w.re, probe.w.im))} />
-            <ProbeRow k="arg z" v={`${fmtNum(Math.atan2(probe.w.im, probe.w.re) / Math.PI)}π`} />
+            <ProbeRow k="arg z" v={fmtArg(probe.w.re, probe.w.im)} />
           </>
         ) : probe?.kind === 'graph' ? (
           <>
             <div className="probe-title">{probe.label}</div>
             <ProbeRow k="x" v={fmtNum(probe.x)} />
             <ProbeRow k="y" v={fmtNum(probe.y)} />
+            {polar && <PolarRows x={probe.x} y={probe.y} r="r" theta="θ" />}
           </>
         ) : probe?.kind === 'number' ? (
           <>
             <div className="probe-title">{probe.label}</div>
             <ProbeRow k="z" v={fmtComplex(probe.w)} />
             <ProbeRow k="|z|" v={fmtNum(Math.hypot(probe.w.re, probe.w.im))} />
-            <ProbeRow k="arg z" v={`${fmtNum(Math.atan2(probe.w.im, probe.w.re) / Math.PI)}π`} />
+            <ProbeRow k="arg z" v={fmtArg(probe.w.re, probe.w.im)} />
           </>
         ) : probe ? (
           <>
             <div className="probe-title">{probe.label}</div>
             <ProbeRow k="z" v={fmtComplex({ re: probe.x, im: probe.y } as Complex)} />
+            {polar && <PolarRows x={probe.x} y={probe.y} r="|z|" theta="arg z" />}
             <ProbeRow k="w" v={fmtComplex(probe.w)} />
             <ProbeRow k="|w|" v={fmtNum(Math.hypot(probe.w.re, probe.w.im))} />
-            <ProbeRow k="arg w" v={`${fmtNum(Math.atan2(probe.w.im, probe.w.re) / Math.PI)}π`} />
+            <ProbeRow k="arg w" v={fmtArg(probe.w.re, probe.w.im)} />
           </>
         ) : (
           <span>
@@ -684,6 +692,19 @@ function ParamBar({ variant }: { variant: 'curve' | 'plane' | 'zw' }) {
           : plane ? `centre ${fmtComplex({ re: s.centerX, im: s.centerY } as Complex)} · ±${fmtNum(s.range)}` : `|Re|, |Im| ≤ ${fmtNum(s.range)}`}
       </span>
     </div>
+  );
+}
+
+/** An angle as a multiple of π, in (−π, π]. */
+const fmtArg = (x: number, y: number) => `${fmtNum(Math.atan2(y, x) / Math.PI)}π`;
+
+/** The polar grid's readouts of a point (x, y): its distance from 0 and its angle. */
+function PolarRows({ x, y, r, theta }: { x: number; y: number; r: string; theta: string }) {
+  return (
+    <>
+      <ProbeRow k={r} v={fmtNum(Math.hypot(x, y))} />
+      <ProbeRow k={theta} v={fmtArg(x, y)} />
+    </>
   );
 }
 

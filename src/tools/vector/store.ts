@@ -24,6 +24,8 @@ export type Settings = {
   centerY: number;
   range: number;
   grid: boolean;
+  /** 2D views: a polar grid with r and θ readouts instead of the square one. */
+  polar: boolean;
   /** 3D: the box is centre3d ± range3d on each axis. */
   range3d: number;
   center3d: [number, number, number];
@@ -44,7 +46,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
   centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI, constantsOff: [],
-  colorAuto: true, colorMax: 1,
+  colorAuto: true, colorMax: 1, polar: false,
 };
 
 type State = {
