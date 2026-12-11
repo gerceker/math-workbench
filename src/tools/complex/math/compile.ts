@@ -32,6 +32,8 @@ export type LineResult =
    *  the line up to the point, div(w), as typed (to rewrite the line when the probe is dragged);
    *  `constant`: p is a number. */
   | { kind: 'op'; op: 'div' | 'curl'; of: string; at: Complex; head: string; constant: boolean }
+  /** div(w) or curl(w): ∇·F or ∇×F of the field of w over the whole plane, a heat map in Vector mode. */
+  | { kind: 'opField'; op: 'div' | 'curl'; of: string }
   /** axis 'y': y = f(x); axis 'x': x = f(y) (fn takes y). x = 2 is a vertical line. */
   | { kind: 'graph'; label: string; axis: 'x' | 'y'; fn: (u: number) => Complex };
 
@@ -374,19 +376,22 @@ export const plotName = (label: string) => label.replace(/\(.*$/, '');
 
 export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[] = [], off: readonly string[] = []): LineResult[] {
   constantsOff = new Set(off);
-  type Line = { latex: string; index: number; empty?: boolean; error?: string; def?: Def; op?: { op: 'div' | 'curl'; head: string; of: string } };
+  type Line = {
+    latex: string; index: number; empty?: boolean; error?: string; def?: Def; op?: { op: 'div' | 'curl'; head: string; of: string };
+    field?: { op: 'div' | 'curl'; of: string };
+  };
   const lines: Line[] = latexes.map((l, index) => {
     const latex = normalizeLatex(l), o = opLine(latex);
     if (!o) return { latex, index };
     const sym = o.op === 'div' ? '∇·' : '∇×';
     if (o.of === null) return { latex: '', index, error: `Write the field, then the point: ${o.op}(w)(${o.arg || '1+i'}) is ${sym}F of w at that point` };
-    if (o.arg === null) return { latex: '', index, error: `Add the point: ${o.op}(${o.of})(1+i) is ${sym}F at 1+i (the whole field as a heat map is still to come)` };
+    if (o.arg === null) return { latex: '', index, field: { op: o.op, of: o.of } };
     if (!o.arg) return { latex: '', index, error: `Write a point: ${o.op}(${o.of})(1+i)` };
     return { latex: o.arg, index, op: { op: o.op, head: `${o.word}\\left(${o.of}\\right)`, of: o.of } };
   });
 
   for (const L of lines) {
-    if (L.error) continue;
+    if (L.error || L.field) continue;
     if (!L.latex) { L.empty = true; continue; }
     try { L.def = parseLine(L.latex); } catch (e) { L.error = (e as Error).message; }
   }
@@ -881,6 +886,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       : typeof e === 'object' && e !== null && 'num' in e;
 
   return lines.map((L): LineResult => {
+    if (L.field) return { kind: 'opField', ...L.field };
     if (L.empty) return { kind: 'empty' };
     if (L.error) return { kind: 'error', error: L.error };
     try {

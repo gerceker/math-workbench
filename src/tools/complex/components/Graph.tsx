@@ -1,6 +1,5 @@
 import { CoordSwitch } from '../../../shared/plot2d/CoordSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -14,7 +13,8 @@ import { buildSurface } from '../graph/buildSurface';
 import { Labels, type LabelItem } from '../graph/Labels';
 import { VectorPlot2D } from '../graph/VectorPlot2D';
 import { DropPointsButton, useTracers } from '../../../shared/plot2d/tracers';
-import { opLatex, type OpItem } from '../graph/vectorOps';
+import { fmtOp, opLatex, opValue, type OpField, type OpItem } from '../graph/vectorOps';
+import { OpPalette } from '../../../shared/plot2d/OpPalette';
 import { plotName } from '../math/compile';
 import { viewScale } from '../graph/View2D';
 import { PlanePlot2D, type NumberItem } from '../graph/PlanePlot2D';
@@ -97,8 +97,8 @@ function useDomainZoom() {
 
 const NO_CURVES: CurveItem[] = []; // one array, so memos keyed on the curves don't rebuild
 
-export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
-  plots: PlotItem[]; curves: CurveItem[]; numbers: NumberItem[]; graphs: GraphItem[]; typedOps: OpItem[];
+export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opFields }: {
+  plots: PlotItem[]; curves: CurveItem[]; numbers: NumberItem[]; graphs: GraphItem[]; typedOps: OpItem[]; opFields: OpField[];
 }) {
   const settings = useStore((s) => s.settings);
   const modeKey = useStore((s) => s.mode);
@@ -109,6 +109,9 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
   const theme = useTheme((s) => s.theme);
   const pal = SCENE[theme];
   const [probe, setProbe] = useState<Probe | null>(null);
+  // div(w) / curl(w): the first one shown (whose field exists) is a heat map under Vector mode's arrows.
+  const heat = opFields.find((h) => h.fn) ?? null;
+  const [heatScale, setHeatScale] = useState(1);
   const zoom = useDomainZoom();
   const stageRef = useRef<HTMLElement>(null);
   const three = useRef<ThreeRefs | null>(null);
@@ -287,7 +290,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
   return (
     <main className="stage" ref={stageRef}>
       {mode.kind === 'vector' ? (
-        <VectorPlot2D plots={plots} graphs={graphs} curves={curves} numbers={numbers} typedOps={typedOps} settings={settings} probe={probe} onProbe={setProbe} />
+        <VectorPlot2D plots={plots} graphs={graphs} curves={curves} numbers={numbers} typedOps={typedOps} heat={heat} onHeatScale={setHeatScale} settings={settings} probe={probe} onProbe={setProbe} />
       ) : domainMode ? (
         <DomainPlot2D plot={plots[0] ?? null} graphs={graphs} curves={curves} settings={settings} probe={probe} onProbe={setProbe} />
       ) : realMode ? (
@@ -373,6 +376,11 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
       <div className="legend">
         {curveMode || planeMode || realMode || zwMode ? (
           null
+        ) : mode.kind === 'vector' && heat ? (
+          <div className="legend-bar">
+            <div className="bar" style={{ background: divergingCss() }} />
+            <div className="bar-ticks"><span>−{fmtNum(heatScale)}</span><span>0</span><span>{fmtNum(heatScale)}</span></div>
+          </div>
         ) : mode.colorKind === 'cyclic' ? (
           <div className="legend-wheel" />
         ) : (
@@ -423,7 +431,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
           ) : mode.kind === 'vector' ? (
             <>
               <div><span className="k">{settings.vectorStyle === 'flow' ? 'flow' : settings.vectorStyle === 'streams' ? 'lines' : 'arrow'}</span> {settings.polya ? 'conj w' : 'w'}</div>
-              <div><span className="k">colour</span> |w|</div>
+              <div><span className="k">colour</span> {heat ? heat.label : '|w|'}</div>
             </>
           ) : (
             <>
@@ -477,6 +485,9 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps }: {
             <ProbeRow k="w" v={fmtComplex(probe.w)} />
             <ProbeRow k="|w|" v={fmtNum(Math.hypot(probe.w.re, probe.w.im))} />
             <ProbeRow k="arg w" v={fmtArg(probe.w.re, probe.w.im)} />
+            {mode.kind === 'vector' && heat?.fn && (
+              <ProbeRow k={heat.label} v={fmtOp(opValue(heat.op, heat.fn, settings.polya, probe.x, probe.y, settings.range))} />
+            )}
           </>
         ) : (
           <span>
@@ -511,80 +522,18 @@ function VectorStyleSwitch() {
   );
 }
 
-/** Vector mode: ∇·F and ∇×F chips. Drag one onto the plane, or click it (near the centre), to add
- *  a line div(w)(p) / curl(w)(p) at that point, `of` the field shown (w): the point can then be typed
- *  exactly, or the probe dragged. */
+/** Vector mode: the ∇·F and ∇×F chips (shared/plot2d/OpPalette.tsx), adding lines div(w)(p) /
+ *  curl(w)(p), `of` the field shown (w). */
 function OperatorPalette({ ops, of }: { ops: OpItem[]; of: string }) {
-  const add = (kind: 'div' | 'curl', x: number, y: number) => {
-    const s = useStore.getState().settings;
-    const canvas = document.querySelector<HTMLCanvasElement>('.stage canvas.plot2d');
-    const scale = canvas ? Math.min(canvas.clientWidth, canvas.clientHeight) / 2 / s.range : 100;
-    useStore.getState().addLine(opLatex(`\\operatorname{${kind}}\\left(${of}\\right)`, x, y, scale));
-  };
-  const count = ops.length;
-  const clear = () => { for (const o of ops) useStore.getState().remove(o.line.key); };
-  const [ghost, setGhost] = useState<{ kind: 'div' | 'curl'; x: number; y: number } | null>(null);
-  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-
-  // Data point under client (cx, cy) on the vector plot, or null when not over it.
-  const dropAt = (cx: number, cy: number) => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.stage canvas.plot2d');
-    if (!canvas) return null;
-    const r = canvas.getBoundingClientRect();
-    if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null;
-    const s = useStore.getState().settings;
-    const scale = Math.min(r.width, r.height) / 2 / s.range;
-    return { x: s.centerX + (cx - r.left - r.width / 2) / scale, y: s.centerY - (cy - r.top - r.height / 2) / scale };
-  };
-
-  const chip = (kind: 'div' | 'curl', text: string, title: string) => (
-    <button
-      key={kind}
-      className={`op-chip op-${kind}`}
-      title={title}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        start.current = { x: e.clientX, y: e.clientY, moved: false };
-      }}
-      onPointerMove={(e) => {
-        const st = start.current;
-        if (!st) return;
-        if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 5) return;
-        st.moved = true;
-        setGhost({ kind, x: e.clientX, y: e.clientY });
-      }}
-      onPointerUp={(e) => {
-        const st = start.current;
-        start.current = null;
-        setGhost(null);
-        if (!st) return;
-        if (st.moved) {
-          const at = dropAt(e.clientX, e.clientY);
-          if (at) add(kind, at.x, at.y);
-        } else {
-          // A click: one at the centre, nudged so several clicks don't stack exactly.
-          const s = useStore.getState().settings, k = count % 6;
-          add(kind, s.centerX + s.range * 0.12 * Math.cos(k), s.centerY + s.range * 0.12 * Math.sin(k));
-        }
-      }}
-      onPointerCancel={() => { start.current = null; setGhost(null); }}
-    >
-      {text}
-    </button>
-  );
-
   return (
-    <div className="op-palette">
-      {chip('div', '∇·F', 'Divergence: drag onto the plane (or click) to add a line div(w)(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
-      {chip('curl', '∇×F', 'Curl (anticlockwise is positive): drag onto the plane (or click) to add a line curl(w)(p); type p exactly there, or drag the probe. Drag it off the plane to remove it')}
-      {count > 0 && (
-        <button className="op-clear" title="Remove all the div( ) and curl( ) lines" onClick={clear} aria-label="Remove all probes">×</button>
-      )}
-      {ghost && createPortal(
-        <div className={`op-ghost op-${ghost.kind}`} style={{ left: ghost.x, top: ghost.y }}>{ghost.kind === 'div' ? '∇·' : '∇×'}</div>,
-        document.body,
-      )}
-    </div>
+    <OpPalette
+      count={ops.length}
+      canvas=".stage canvas.plot2d"
+      view={() => useStore.getState().settings}
+      field={of}
+      onAdd={(kind, x, y, scale) => useStore.getState().addLine(opLatex(`\\operatorname{${kind}}\\left(${of}\\right)`, x, y, scale))}
+      onClear={() => { for (const o of ops) useStore.getState().remove(o.line.key); }}
+    />
   );
 }
 

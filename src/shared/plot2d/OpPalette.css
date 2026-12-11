@@ -1,0 +1,23 @@
+/* ∇·F / ∇×F chips, dragged onto a 2D plane (OpPalette.tsx). */
+.op-palette {
+  display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 3px; border-radius: 9px;
+  background: var(--overlay); border: 1px solid var(--line); backdrop-filter: blur(6px);
+}
+.op-chip {
+  height: 24px; padding: 0 9px; border-radius: 6px; border: 1.5px solid currentColor; background: var(--panel);
+  font-family: var(--mono); font-size: 12px; font-weight: 600; cursor: grab; touch-action: none; user-select: none;
+}
+.op-chip:active { cursor: grabbing; }
+.op-div { color: #0e9f8a; }
+.op-curl { color: #d6457a; }
+.op-clear {
+  width: 22px; height: 22px; border: none; border-radius: 6px; background: none; color: var(--muted);
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.op-clear:hover { background: var(--card-hi); color: var(--text); }
+.op-ghost {
+  position: fixed; z-index: 70; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+  border: 2px solid currentColor; background: var(--panel); display: grid; place-items: center;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; pointer-events: none; opacity: 0.9;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}

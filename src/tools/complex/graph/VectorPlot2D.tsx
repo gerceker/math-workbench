@@ -12,14 +12,18 @@ import { useCurveDrawing } from './drawCurve';
 import { FlowLayer, useVectorField } from './FlowLayer';
 import { TracerBar, TracerLayer, tracerGrab } from '../../../shared/plot2d/tracers';
 import { computeStreamlines, drawStreamlines } from './streamlines';
-import { drawOps, grabOp, type OpItem } from './vectorOps';
+import { drawOps, grabOp, opValue, type OpField, type OpItem } from './vectorOps';
+import { drawHeat } from '../../../shared/plot2d/heat';
 
 type Fn = (x: number, y: number) => Complex;
 export type Probe2D = { label: string; x: number; y: number; w: Complex; kind?: 'number' };
 
 // Flat 2D vector field of w = f(z): one arrow per grid cell, direction = arg w, colour = |w|.
-export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, settings, probe, onProbe }: {
+export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, heat, onHeatScale, settings, probe, onProbe }: {
   typedOps: OpItem[];
+  /** div(w) or curl(w): a heat map under the arrows, its scale reported to onHeatScale. */
+  heat: OpField | null;
+  onHeatScale: (s: number) => void;
   graphs: GraphItem[];
   curves: CurveItem[];
   numbers: NumberItem[];
@@ -29,7 +33,10 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
   onProbe: (p: Probe2D | null) => void;
 }) {
   const theme = useTheme((s) => s.theme);
-  const lut = SEQUENTIAL_LUT[theme];
+  // Over a heat map the arrows (lines, particles) are one plain colour, so the two scales don't mix.
+  const plain = theme === 'dark' ? '#f2f2f2' : '#1d2333';
+  const lut = heat?.fn ? solidLut(plain) : SEQUENTIAL_LUT[theme];
+  const lastScale = useRef(0);
 
   const sampled = useSampledCurves(curves);
   const ops = typedOps;
@@ -57,7 +64,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
       transparent={flow}
       settings={settings}
       marker={probe}
-      deps={[plots, lut, graphs, sampled, draw.version, numbers, streamVersion, typedOps, settings.polya]}
+      deps={[plots, lut, graphs, sampled, draw.version, numbers, streamVersion, typedOps, settings.polya, heat]}
       drawOver={(g, v) => {
         drawGraphs(g, v, graphs, true); drawCurveLines(g, v, sampled, true);
         drawOps(g, v, ops, settings.polya, settings.range);
@@ -66,6 +73,11 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
       grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabOp(ops, sx, sy, v) ?? grabNumber(numbers, sx, sy, v) ?? draw.grab(sx, sy, v, hover)}
       drawTop={draw.paint}
       drawUnder={(g, v) => {
+        if (heat?.fn) {
+          const fn = heat.fn;
+          const s = drawHeat(g, v, (x, y) => opValue(heat.op, fn, settings.polya, x, y, settings.range), 0, flow ? 0.55 : 0.8);
+          if (s !== lastScale.current) { lastScale.current = s; queueMicrotask(() => onHeatScale(s)); }
+        }
         if (flow) return; // the particles are drawn by the flow layer below
         if (streams) {
           const p = plots[0];
@@ -73,7 +85,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
           const dpr = g.getTransform().a || 1;
           // The colour range is part of the view here: with "Zoom scales colour" it changes on every
           // wheel step, and the moved picture keeps its old colours until it is traced again.
-          const look = `${v.w}|${v.h}|${settings.arrowDensity}|${settings.polya}|${dpr}|${theme}`;
+          const look = `${v.w}|${v.h}|${settings.arrowDensity}|${settings.polya}|${dpr}|${theme}|${heat?.fn ? 'plain' : 'mag'}`;
           const view = `${v.scale}|${v.ox}|${v.oy}|${settings.maxHeight}`;
           const c = streamCache.current;
           const same = !!c && c.fn === p.fn && c.look === look;
@@ -116,7 +128,7 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
               if (!isFinite(m) || m === 0) continue;
               const len = cell * v.scale * (settings.arrowScale ? 0.9 * Math.min(1, m / H) : 0.78);
               if (len < 1.5) continue;
-              const li = 3 * sequentialIndex(m, H);
+              const li = 3 * sequentialIndex(m, H); // (one colour over a heat map: lut is plain)
               const color = `rgb(${lut[li] * 255 | 0},${lut[li + 1] * 255 | 0},${lut[li + 2] * 255 | 0})`;
               drawArrow(g, v.px(x), v.py(y), Math.atan2(-im, w.re), len, color); // screen y points down
             }
@@ -137,4 +149,14 @@ export function VectorPlot2D({ plots, graphs, curves, numbers, typedOps, setting
     <TracerBar />
     </>
   );
+}
+
+/** A colour table of one colour (#rrggbb): lines and particles drawn plain over a heat map. */
+function solidLut(css: string): Float32Array {
+  const n = parseInt(css.slice(1), 16);
+  const lut = new Float32Array(256 * 3);
+  for (let k = 0; k < 256; k++) {
+    lut[3 * k] = ((n >> 16) & 255) / 255; lut[3 * k + 1] = ((n >> 8) & 255) / 255; lut[3 * k + 2] = (n & 255) / 255;
+  }
+  return lut;
 }

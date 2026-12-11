@@ -10,8 +10,10 @@ import { TracerBar, TracerLayer, tracerGrab } from '../../shared/plot2d/tracers'
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
-import type { CurveItem, FieldItem, HeatItem, VectorItem } from './App';
-import { drawHeat } from './heat';
+import type { CurveItem, FieldItem, HeatItem, ProbeItem, VectorItem } from './App';
+import { drawProbes, grabProbe } from '../../shared/plot2d/probes';
+import { probeLatex } from './math/drag';
+import { drawHeat } from '../../shared/plot2d/heat';
 import { divergingCss } from '../../shared/colormaps';
 import { curveArrow, sampleCurve } from './curves';
 
@@ -50,7 +52,7 @@ function magnitudeScale(fields: FieldItem[], v: View2D, zSlice: number) {
   return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
 }
 
-export function Plot2D({ fields, curves, vectors, heats }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[] }) {
+export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; probes: ProbeItem[] }) {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const theme = useTheme((s) => s.theme);
@@ -125,6 +127,8 @@ export function Plot2D({ fields, curves, vectors, heats }: { fields: FieldItem[]
   }, [setSettings]);
 
   const z0 = settings.zSlice;
+  // Probes on this plane: in the plane z = zSlice when they have a z.
+  const probes = allProbes.filter((p) => p.z === null || Math.abs(p.z - z0) < 1e-9);
   const any3D = fields.some((f) => f.dim === 3);
 
   return (
@@ -142,7 +146,7 @@ export function Plot2D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, heat, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
+        deps={[fields, curves, vectors, heat, probes, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
         drawUnder={(g, v) => {
           if (heat) {
             const hs = drawHeat(g, v, heat.scalar, z0, flow ? 0.55 : 0.8);
@@ -207,8 +211,13 @@ export function Plot2D({ fields, curves, vectors, heats }: { fields: FieldItem[]
             }
           });
         }}
-        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); }}
-        grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabVector(vectors, sx, sy, v)}
+        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); }}
+        grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabProbe(probes, sx, sy, v, (p) => p.movable, (p, x, y, view) => {
+          // Dragging a probe rewrites the point of its line; off the plane removes the line.
+          const { rows, setLatex } = useStore.getState();
+          const latex = rows.find((r) => r.id === p.row)?.latex;
+          if (latex) setLatex(p.row, probeLatex(latex, x, y, p.z, view.scale));
+        }, (p) => useStore.getState().remove(p.row)) ?? grabVector(vectors, sx, sy, v)}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
       {/* Dropped points, carried by the field (the first one, as the flow view). */}

@@ -9,6 +9,7 @@ import { Logo, ThemeButton } from '../../shared/chrome';
 import { Sidebar } from './Sidebar';
 import { Plot2D } from './Plot2D';
 import { resetTracers } from '../../shared/plot2d/tracers';
+import type { Probe } from '../../shared/plot2d/probes';
 import { Plot3D } from './Plot3D';
 import { Controls } from './Controls';
 
@@ -21,6 +22,9 @@ export type VectorItem = { key: string; name: string; line: number; dim: 2 | 3; 
 /** div(F) or curl(F) drawn as a heat map (2D view; in 3D only div, curl is a field there). The
  *  value at each point is scalar: the divergence, or the curl's z component. */
 export type HeatItem = { key: string; label: string; op: 'div' | 'curl'; dim: 2 | 3; scalar: ScalarFn; line: number };
+/** div(F)(p) or curl(F)(p) on the 2D plane: a probe at (x, y) (z: its third coordinate, if any), its
+ *  value there (a 3D field's curl: the z part), its row, and whether its point can be dragged. */
+export type ProbeItem = Probe & { z: number | null; row: string; movable: boolean };
 export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
 
 export default function App() {
@@ -54,8 +58,15 @@ export default function App() {
   const curves: CurveItem[] = [];
   const vectors: VectorItem[] = [];
   const heats: HeatItem[] = [];
+  const probes: ProbeItem[] = [];
   let n = 0;
   results.forEach((r, i) => {
+    if (r.kind === 'calcAt' && !rows[i].hidden) {
+      probes.push({
+        id: rows[i].id, kind: r.op, x: r.at[0], y: r.at[1], z: r.at.length === 3 ? r.at[2] : null,
+        value: r.value[r.value.length - 1], row: rows[i].id, movable: r.constant,
+      });
+    }
     if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector' && r.kind !== 'calc') return;
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
@@ -77,8 +88,8 @@ export default function App() {
       <div className="vf-workspace">
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} dim={fields[0]?.dim ?? 3} />
         <main className="vf-stage">
-          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} />}
-          <Controls fields={fields} vectors={vectors.length > 0} />
+          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} probes={probes} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} />}
+          <Controls fields={fields} vectors={vectors.length > 0} probes={probes} />
         </main>
       </div>
     </div>

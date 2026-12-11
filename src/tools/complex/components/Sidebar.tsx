@@ -126,7 +126,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           {rows.map((r, i) => (
             <ExpressionCard
               key={r.id} row={r} index={i} result={results[i] ?? { kind: 'empty' }} color={curveColor[r.id]}
-              notShown={r.id !== domainShown} field={results[i]?.kind === 'op' ? fieldOf((results[i] as { of: string }).of, results, (k) => !rows[k]?.hidden) : undefined} fixed={i === rows.length - 1 && !r.latex.trim()}
+              notShown={r.id !== domainShown} field={results[i]?.kind === 'op' || results[i]?.kind === 'opField' ? fieldOf((results[i] as { of: string }).of, results, (k) => !rows[k]?.hidden) : undefined} fixed={i === rows.length - 1 && !r.latex.trim()}
             />
           ))}
         </SortableCards>
@@ -202,6 +202,13 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
             onClick={() => toggleHidden(row.id)}
           />
         )}
+        {kind === 'opField' && (
+          <button
+            className={`swatch heat ${row.hidden ? 'off' : ''}`}
+            title={row.hidden ? 'Show the heat map' : 'Hide the heat map'}
+            onClick={() => toggleHidden(row.id)}
+          />
+        )}
         {(kind === 'curve' || kind === 'graph' || (kind === 'value' && (mode === 'plane' || mode === 'zw' || mode === 'vector') && color)) && (
           <button
             className={`swatch curve ${row.hidden ? 'off' : ''} ${menuAt ? 'open' : ''}`}
@@ -252,6 +259,12 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
           onMoveDown={() => neighbour(1) && setFocus(neighbour(1).id)}
         />
         {kind === 'value' && !isSlider && <div className="readout">= {fmtComplex(result.value)}</div>}
+        {kind === 'opField' && (
+          <div className="meta">
+            {result.op === 'div' ? 'divergence' : 'curl'} of {result.of} · heat map{mode !== 'vector' ? ' · shown in Vector mode' : ''}
+            {!field && <span className="meta-note"> · needs a field: {result.of} = …</span>}
+          </div>
+        )}
         {kind === 'op' && (
           field ? (
             <div className="readout op-readout" style={{ color: OP_COLOR[result.op] }}>

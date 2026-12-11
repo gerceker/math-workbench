@@ -66,9 +66,13 @@ constant (`a = 1 + i`) can be dragged there, as in Plane mode, and hovering a po
 
 **∇·F / ∇×F** (Vector mode): divergence and curl probes. Each probe is a line of the list, `div(w)(p)` or `curl(w)(p)`
 (also `∇·w(p)`, `∇×w(p)`): the field first (w, or the name of another surface, `div(f)(1+i)` for
-`f(z) = …`), then the point, a number (`div(w)(1+i)`) or a name (`curl(w)(a)`). `div(w)` alone is kept for the
-whole field as a heat map, still to come; the vector field tool writes its values at a point the same way,
-`div(F)(1, 2)`. Lines of earlier versions, `div(1+i)`, are rewritten as `div(w)(1+i)` when the page loads. Drag the ∇·F or ∇×F chip of the
+`f(z) = …`), then the point, a number (`div(w)(1+i)`) or a name (`curl(w)(a)`). The vector field tool writes
+its values at a point the same way, `div(F)(1, 2)`.
+
+`div(w)` or `curl(w)` alone is the whole field: in Vector mode a heat map under the arrows, blue where
+negative, pale near 0, red where positive, on a scale symmetric about 0 taken from the view (the legend shows
+it). Over it the arrows, lines or particles are drawn in one plain colour, and hovering adds its value at the
+pointer. The first one shown in the list is drawn; its swatch hides it. Lines of earlier versions, `div(1+i)`, are rewritten as `div(w)(1+i)` when the page loads. Drag the ∇·F or ∇×F chip of the
 top-left bar onto the plane, or click it, to add such a line at that point; then type the point exactly in the
 line, or drag the probe. The line shows the value, and on the plane each probe has a dot at its point and its
 marker up and to the right (probes at the same point stack): arrows out (source) or in (sink) for ∇·F, a turning

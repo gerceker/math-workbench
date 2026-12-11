@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import type { HeatItem } from './App';
-import { heatColor, heatScale } from './heat';
+import { heatColor, heatScale } from '../../shared/plot2d/heat';
 
 // div(F) in the 3D view: a lattice of soft round dots filling the box, coloured by the value on the
 // diverging scale. Each dot is clearer the nearer its value is to 0, so the box can be seen through

@@ -8,7 +8,7 @@ import { Sidebar } from './components/Sidebar';
 import { Graph, type PlotItem } from './components/Graph';
 import type { CurveItem } from './graph/Parametric3D';
 import type { NumberItem } from './graph/PlanePlot2D';
-import { fieldOf, type OpItem } from './graph/vectorOps';
+import { fieldOf, type OpField, type OpItem } from './graph/vectorOps';
 import type { GraphItem } from './graph/RealPlot2D';
 import { fmtComplex } from './math/format';
 import { CURVE_COLORS } from './theme';
@@ -72,7 +72,8 @@ export default function App() {
   const curves: CurveItem[] = [];
   const numbers: NumberItem[] = [];
   const graphs: GraphItem[] = [];
-  const typedOps: OpItem[] = []; // div(p), curl(p) lines: probes of Vector mode
+  const typedOps: OpItem[] = []; // div(w)(p), curl(w)(p) lines: probes of Vector mode
+  const opFields: OpField[] = []; // div(w), curl(w) lines: heat maps of Vector mode
   // Curves and numbers take colours in list order, the same in every mode, unless a line has its
   // own colour (which doesn't shift the others).
   const curveColor: Record<string, string> = {}; // by row id, for the sidebar swatches
@@ -102,6 +103,9 @@ export default function App() {
       const fn = fieldOf(r.of, results, (k) => !rows[k].hidden);
       typedOps.push({ id: row.id, kind: r.op, x: r.at.re, y: r.at.im, fn, line: { key: row.id, head: r.constant ? r.head : null } });
     }
+    if (r.kind === 'opField' && !row.hidden) {
+      opFields.push({ key: row.id, op: r.op, label: `${r.op === 'div' ? '∇·' : '∇×'}${r.of}`, fn: fieldOf(r.of, results, (k) => !rows[k].hidden) });
+    }
     if (r.kind === 'value' && isFinite(r.value.re) && isFinite(r.value.im)) {
       const color = nextColor(row.id);
       if (!row.hidden) {
@@ -118,7 +122,7 @@ export default function App() {
       <TopBar />
       <div className="workspace">
         <Sidebar results={results} curveColor={curveColor} />
-        <Graph plots={plots} curves={curves} numbers={numbers} graphs={graphs} typedOps={typedOps} />
+        <Graph plots={plots} curves={curves} numbers={numbers} graphs={graphs} typedOps={typedOps} opFields={opFields} />
       </div>
     </div>
   );

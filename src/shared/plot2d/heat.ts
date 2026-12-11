@@ -1,6 +1,7 @@
-import { DIVERGING_LUT, divergingIndex } from '../../shared/colormaps';
-import type { View2D } from '../../shared/plot2d/View2D';
-import type { ScalarFn } from './math/compile';
+import { DIVERGING_LUT, divergingIndex } from '../colormaps';
+import type { View2D } from './View2D';
+/** A number at each point of space; NaN where it is not defined. */
+type ScalarFn = (x: number, y: number, z: number) => number;
 
 // div(F) and curl(F) as heat maps: blue where negative, pale at 0, red where positive, on a scale
 // symmetric about 0.

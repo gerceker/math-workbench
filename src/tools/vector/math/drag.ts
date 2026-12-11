@@ -27,6 +27,16 @@ const rounder = (scale: number) => {
 /** A component kept as it was (z when dragging on the plane): plain, without float noise. */
 const keep = (t: number) => +t.toPrecision(12) || 0;
 
+/** A probe line, div(F)(1, 2), with its point moved to (x, y[, z]): the last bracket of the line
+ *  rewritten, x, y rounded for the zoom. */
+export function probeLatex(latex: string, x: number, y: number, z: number | null, scale: number) {
+  const r = rounder(scale);
+  const c = [r(x), r(y), ...(z === null ? [] : [keep(z)])].join(',');
+  const fenced = /\\left\((?:(?!\\left\().)*\\right\)\s*$/;
+  if (fenced.test(latex)) return latex.replace(fenced, `\\left(${c}\\right)`);
+  return latex.replace(/\([^()]*\)\s*$/, `\\left(${c}\\right)`);
+}
+
 /** The line with its value set to (x, y[, z]) in the same form; x, y rounded for the zoom (px per unit). */
 export function vectorLatex(drag: VectorDrag, x: number, y: number, z: number | null, scale: number): string {
   const r = rounder(scale);

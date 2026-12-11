@@ -48,7 +48,7 @@ export type LineResult =
    *  point; fn: the curl as a field (3D), null for div. dim: that of F. */
   | { kind: 'calc'; op: 'div' | 'curl'; name: string; of: string; dim: 2 | 3; scalar: ScalarFn; fn: FieldFn | null }
   /** div(F)(p) or curl(F)(p): the value at the point p, a number (a 3D field's curl: a vector). */
-  | { kind: 'calcAt'; op: 'div' | 'curl'; of: string; at: number[]; value: number[] };
+  | { kind: 'calcAt'; op: 'div' | 'curl'; of: string; at: number[]; value: number[]; constant: boolean };
 
 /** A number at each point of space; NaN where it is not defined. */
 export type ScalarFn = (x: number, y: number, z: number) => number;
@@ -876,9 +876,13 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (fs.some(varies)) throw new Error('The point is numbers: x, y, z are not set here');
       const at = fs.map((f) => f({ x: 0, y: 0, z: 0, args: [] }));
       const e: Env = { x: at[0], y: at[1], z: at[2] ?? 0, args: [] };
-      if (c.op === 'div') return { kind: 'calcAt', op: 'div', of, at, value: [tidyZero(divergence(c.arg, [])(e))] };
+      // Written in numbers, the point can be dragged on the plane (its line rewritten).
+      const lit = (a: Json): boolean => typeof a === 'number' || (typeof a === 'object' && a !== null && !isArr(a) && 'num' in (a as object))
+        || (head(a) === 'Negate' && isArr(a) && lit(a[1]));
+      const constant = c.at.every(lit);
+      if (c.op === 'div') return { kind: 'calcAt', op: 'div', of, at, value: [tidyZero(divergence(c.arg, [])(e))], constant };
       const cv = curlOf(c.arg, []).fs.map((f) => tidyZero(f(e)));
-      return { kind: 'calcAt', op: 'curl', of, at, value: src.dim === 2 ? [cv[2]] : cv };
+      return { kind: 'calcAt', op: 'curl', of, at, value: src.dim === 2 ? [cv[2]] : cv, constant };
     }
     if (c) {
       const src = calcArg(c.arg, [], c.op);

@@ -80,6 +80,12 @@ The value at one point is written with the point after the field: `div(F)(1, 2)`
 field is a vector). It shows `∇·F = 4 at (1, 2)`. `div(F)` alone is always the whole field. The complex grapher
 writes its probes the same way, `div(w)(1+i)`.
 
+In the 2D view each such line is a probe on the plane, as in the complex grapher: a dot at the point and a marker
+beside it, arrows out (source) or in (sink) for ∇·F and a turning arrow (anticlockwise when positive) for ∇×F,
+with the value. Drag the **∇·F** or **∇×F** chip of the bar over the plot onto the plane, or click it, to add a
+line at that point (for the first field shown); drag a probe to move it (its line is rewritten) or off the plane
+to remove it; × removes them all. A 3D field's probes show on the plane z = … they are in.
+
 When several heat maps are shown, the first one in the list is drawn. The line's swatch hides it.
 
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag
@@ -154,7 +160,6 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
-| `heat.ts` | div and curl heat maps: the colour scale and the 2D picture |
 | `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
 | `SettingsPanel.tsx` | The settings under the list's header (view size, colour scale, density, grid, constants) |

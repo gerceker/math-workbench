@@ -59,6 +59,8 @@ type State = {
   setLatex: (id: string, latex: string) => void;
   insertAfter: (id: string | null, latex?: string) => string;
   remove: (id: string) => void;
+  /** Adds a line at the end of the list (before the blank one), without moving the focus. */
+  addLine: (latex: string) => void;
   /** Moves line `from` to where line `to` is (a drag in the list). */
   moveRow: (from: string, to: string) => void;
   toggleHidden: (id: string) => void;
@@ -87,6 +89,8 @@ export const useStore = create<State>()(
       autoColorMax: 1,
       setAutoColorMax: (v) => set((s) => (s.autoColorMax === v ? s : { autoColorMax: v })),
       setLatex: (id, latex) => set((s) => ({ rows: withTrailing(s.rows.map((r) => (r.id === id ? { ...r, latex } : r))) })),
+      addLine: (latex) =>
+        set((s) => ({ rows: withTrailing([...s.rows.filter((r, i) => i < s.rows.length - 1 || r.latex.trim()), row(latex)]) })),
       insertAfter: (id, latex = '') => {
         const r = row(latex);
         set((s) => {
