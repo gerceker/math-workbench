@@ -135,7 +135,8 @@ and in 3D it is cut where it leaves the box. A line `t = …` makes t a number i
 
 An undefined name gets a **Define** button, which adds `name = 1`.
 
-**ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, trigonometric and
+**ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, · and ×; under **Calculus** ∇·, ∇× and the ∂ partial
+derivatives; trigonometric and
 hyperbolic functions and their inverses, exp and logs, roots, Γ, x!, erf, erfc, |x|, sign, max, min, floor,
 ceil, round, mod, atan2 (also written arctan(y, x)), constants π, e, τ, the Euler–Mascheroni γ and the golden ratio ϕ; each can be turned off with the sliders button over the list, under **Built-in constants**, and its letter is then a name of your own); a click inserts it into the line being edited (`math/catalog.ts`).
 
