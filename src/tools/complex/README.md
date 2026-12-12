@@ -132,7 +132,10 @@ its colour menu: twelve presets (red, orange, yellow, green, teal, blue, indigo,
 **Custom…** for any colour from the picker, **Auto** to go back to the palette, and show/hide. A chosen colour is
 saved with the line and doesn't shift the colours of the others.
 
-Write functions of `z`, of its parts `x` = Re z and `y` = Im z, or mix them: `w = x^2 + iy + z^2`. Built-in constants:
+Write functions of `z`, of its parts `x` = Re z and `y` = Im z, of its polar coordinates `r` = |z| and `θ` = arg z
+(type `theta`; the angle in (−π, π], so it jumps across the negative real axis), or mix them: `w = x^2 + iy + z^2`,
+`w = r e^{2iθ}`. A line that defines `r` or `θ` itself (a slider `r = 1`, or `f(r, θ) = …` as a function's
+parameters) takes precedence over the polar meaning. Built-in constants:
 `i`, `e`, `π` (`\pi`), `τ` (`\tau` = 2π, also accepted in the t-range boxes as `tau`), `γ` (`\gamma`, the
 Euler–Mascheroni constant 0.5772156649…) and `ϕ` (`\phi` or `\varphi`, the golden ratio (1 + √5)/2). Each but `i` can be turned off in the settings (the sliders button over
 the list), under **Built-in constants**: its letter is then a name of your own (`τ = 2`).
@@ -142,7 +145,8 @@ and primes on a function: `f'(z)`, `f''(z)` for one you defined, or a built-in s
 `\Gamma'(z)`. They are computed numerically, so they work for every function: a 4-point central difference for the
 first derivative and Cauchy's integral formula on a small circle for higher ones (about 11 correct digits, e.g.
 ζ′(2) = −0.937548254…, Γ′(1) = −γ). `d/dt` differentiates a curve (its velocity), `d/dx` a graph `y = …` in Real
-mode; on a surface `d/dx` and `d/dy` are the partial derivatives along Re z and Im z. Results smaller than the
+mode; on a surface `d/dx` and `d/dy` are the partial derivatives along Re z and Im z, and `d/dr` and `d/dθ` those in
+polar coordinates (along the ray through z with θ held, and around the circle |z| = r with r held). Results smaller than the
 round-off of the numerical method (estimated from the function values it used) are set to exactly 0, so an
 identically zero derivative such as `d^3/dz^3 z^2` comes out as 0 rather than random specks of 10⁻¹³.
 

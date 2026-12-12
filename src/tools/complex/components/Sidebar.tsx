@@ -135,7 +135,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
       <details className="cheatsheet">
         <summary>Cheat sheet</summary>
         <dl>
-          <dt>Variable</dt><dd><code>z</code>, or its parts <code>x</code> = Re z, <code>y</code> = Im z — mix freely: <code>x^2 + iy + z^2</code> · constants <code>i</code> <code>e</code> <code>π</code> (type <code>pi</code>)</dd>
+          <dt>Variable</dt><dd><code>z</code>, or its parts <code>x</code> = Re z, <code>y</code> = Im z, polar <code>r</code> = |z|, <code>θ</code> = arg z (type <code>theta</code>) — mix freely: <code>x^2 + iy + z^2</code> · constants <code>i</code> <code>e</code> <code>π</code> (type <code>pi</code>)</dd>
           <dt>Constant</dt><dd><code>a = 2i + 3</code> · a real number gets a slider</dd>
           <dt>Plot</dt><dd><code>w = az^2</code> or just <code>az^2</code> · <code>w</code> is the output, so use it on as many lines as you like</dd>
           <dt>Curve</dt><dd><code>z = cos(t) + i sin(t)</code> (or just an expression in <code>t</code>): named C, C₁, C₂, … · or name it: <code>{'C_1 = e^{it}'}</code></dd>
@@ -144,7 +144,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           <dt>Function</dt><dd><code>f(z) = z^2+1</code> then <code>f(z−1)</code></dd>
           <dt>Built-ins</dt><dd>sin cos tan sinh cosh exp ln log sqrt arg conj Re Im |z| · all of them under <strong>ƒ Functions</strong></dd>
           <dt>Special</dt><dd><code>z!</code> · <code>Gamma(z)</code> → Γ · <code>zeta(z)</code> → ζ · <code>erf(z)</code>, <code>erfc(z)</code> (type the names)</dd>
-          <dt>Derivative</dt><dd><code>d/dz</code> then <code>(…)</code> · <code>f'(z)</code>, <code>f''(z)</code> · also <code>d/dt</code> (curves), <code>d/dx</code></dd>
+          <dt>Derivative</dt><dd><code>d/dz</code> then <code>(…)</code> · <code>f'(z)</code>, <code>f''(z)</code> · also <code>d/dt</code> (curves), <code>d/dx</code>, <code>d/dr</code>, <code>d/dθ</code></dd>
           <dt>Integral</dt><dd><code>int</code> → ∫: <code>∫_C f(z) dz</code> along curve C (its t range) · <code>∮_C</code> · <code>∫_a^b … dz</code> along a segment</dd>
           <dt>Vector</dt><dd><code>∇·w</code>, <code>∇×w</code> (type div, curl) → a heat map; <code>(∇·w)(1+i)</code>, <code>(∇×w)(a)</code> → the value at a point (also dragged from the bar in Vector mode)</dd>
           <dt>Keys</dt><dd><kbd>/</kbd> fraction · <kbd>^</kbd> power · <kbd>Enter</kbd> new line · <kbd>↑</kbd><kbd>↓</kbd> move</dd>

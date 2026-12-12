@@ -159,7 +159,8 @@ function derivative(g: (u: Complex) => Complex, u: Complex, n: number): Complex 
   return denoise(sum.mul(k / CAUCHY_N), 4 * VALUE_NOISE * size * k);
 }
 
-/** Partial derivatives ∂/∂x, ∂/∂y (x = Re z, y = Im z), order 1 or 2, by central differences. */
+const PARTIAL_ORDER = 'Partial derivatives (∂/∂x, ∂/∂y, ∂/∂r, ∂/∂θ) go up to the second order';
+/** Partial derivatives along dir (∂/∂x, ∂/∂y, and ∂/∂r, ∂/∂θ in steps of r or θ), order 1 or 2, by central differences. */
 function partial(g: (u: Complex) => Complex, u: Complex, dir: Complex, n: number): Complex {
   const scale = Math.max(1, u.abs());
   if (n === 1) {
@@ -173,7 +174,7 @@ function partial(g: (u: Complex) => Complex, u: Complex, dir: Complex, n: number
     const [a, b, c] = [g(u.add(dir.mul(h))), g(u), g(u.sub(dir.mul(h)))];
     return denoise(a.sub(b.mul(2)).add(c).div(h * h), (4 * 4 * VALUE_NOISE * sizeOf([a, b, c])) / (h * h));
   }
-  throw new Error('∂/∂x and ∂/∂y go up to the second order');
+  throw new Error(PARTIAL_ORDER);
 }
 
 // Integrals are computed by composite 5-point Gauss–Legendre quadrature: exact for polynomials of
@@ -509,11 +510,22 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     } catch (e) { funcState.delete(name); throw e; }
   }
 
+  /** r and θ are the polar coordinates of z where no line defines them (r = 1 as a slider wins). */
+  function isPolar(name: string) {
+    return (name === 'r' || name === 'theta') && !vars.has(name) && !funcs.has(name) && !curveDefs.has(name);
+  }
+
   function symbol(name: string, params: Set<string> | null): Part {
     if (params?.has(name)) return { fn: (env) => env[name], z: false, local: true };
     if (name === 'z') return { fn: (env) => env.z, z: true, local: false };
     if (name === 'x') return { fn: (env) => new Complex(env.z.re, 0), z: true, local: false };
     if (name === 'y') return { fn: (env) => new Complex(env.z.im, 0), z: true, local: false };
+    // r and θ: the polar coordinates of z, |z| and arg z in (−π, π], unless a line defines them.
+    if (isPolar(name)) {
+      return name === 'r'
+        ? { fn: (env) => new Complex(env.z.abs(), 0), z: true, local: false }
+        : { fn: (env) => new Complex(env.z.arg(), 0), z: true, local: false };
+    }
     const c = constantOf(name);
     if (c) return K(c);
     if (vars.has(name)) return compileVar(name);
@@ -595,11 +607,21 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       const fn: Fn = (env) => derivative((u) => f({ ...env, [v]: u }), env[v], n);
       return { fn, z: part.z, local: true };
     }
+    if (n > 2 && (v === 'x' || v === 'y' || isPolar(v))) throw new Error(PARTIAL_ORDER);
     if (v === 'z' || v === 'x' || v === 'y') {
       if (!part.z) return K(new Complex(0, 0));
       const fn: Fn = v === 'z'
         ? (env) => derivative((u) => f({ ...env, z: u }), env.z, n)
         : (env) => partial((u) => f({ ...env, z: u }), env.z, v === 'x' ? new Complex(1, 0) : new Complex(0, 1), n);
+      return { fn, z: true, local: part.local };
+    }
+    if (isPolar(v)) {
+      // d/dr along the ray through z, d/dθ around the circle |z| = r: f as a function of the one
+      // coordinate, the other held, differentiated in steps of that coordinate.
+      if (!part.z) return K(new Complex(0, 0));
+      const fn: Fn = v === 'r'
+        ? (env) => { const th = env.z.arg(); return partial((u) => f({ ...env, z: new Complex(u.re * Math.cos(th), u.re * Math.sin(th)) }), new Complex(env.z.abs(), 0), ONE, n); }
+        : (env) => { const R = env.z.abs(); return partial((u) => f({ ...env, z: new Complex(R * Math.cos(u.re), R * Math.sin(u.re)) }), new Complex(env.z.arg(), 0), ONE, n); };
       return { fn, z: true, local: part.local };
     }
     if (v === 't') throw new Error('d/dt: t is only a variable in a curve (z = … in terms of t)');
@@ -871,7 +893,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
   const ZERO = new Complex(0, 0);
   function curve(expr: Json, param: string, name: string): LineResult {
     const r = node(expr, new Set([param]));
-    if (r.z) throw new Error(`A curve depends only on ${param}, not on z, x or y`);
+    if (r.z) throw new Error(`A curve depends only on ${param}, not on z, x, y, r or θ`);
     const f = r.fn, shown = prettyName(name);
     return { kind: 'curve', label: `${shown}(${param})`, name: shown, param, fn: (t) => f({ z: ZERO, [param]: new Complex(t, 0) }) };
   }
