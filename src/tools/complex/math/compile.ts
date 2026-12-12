@@ -975,6 +975,23 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       }
       if (d.kind === 'func') {
         const F = compileFunc(d.name);
+        // f(x, y) = … and f(r, θ) = … are surfaces too, their parameters the coordinates of z,
+        // Cartesian or polar (in either order), as well as functions the other lines can call.
+        const coords = coordParams(d.params);
+        if (coords) {
+          const [a, b] = d.params;
+          return {
+            kind: 'plot',
+            label: `${d.name}(${d.params.map((q) => (q === 'theta' ? 'θ' : q)).join(', ')})`,
+            fn: (x, y) => {
+              const z = new Complex(x, y);
+              const c: Record<string, Complex> = coords === 'polar'
+                ? { r: new Complex(z.abs(), 0), theta: new Complex(z.arg(), 0) }
+                : { x: new Complex(x, 0), y: new Complex(y, 0) };
+              return F.body({ z, [a]: c[a], [b]: c[b] });
+            },
+          };
+        }
         if (d.params.length !== 1) return { kind: 'funcdef', name: d.name };
         const p = d.params[0];
         // b(t) = … is a curve, like z = … in t (and still a function the other lines can call).
@@ -992,6 +1009,13 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
       return { kind: 'value', value: r.value!, slider: false, constant: isConstant(d.expr) };
     }
   }
+}
+
+/** The parameters (x, y) or (r, θ), in either order: a function of the point z, in Cartesian or polar coordinates. */
+function coordParams(params: string[]): 'cartesian' | 'polar' | null {
+  if (params.length !== 2) return null;
+  const key = [...params].sort().join(',');
+  return key === 'x,y' ? 'cartesian' : key === 'r,theta' ? 'polar' : null;
 }
 
 /** A name used but defined by no line. */

@@ -135,7 +135,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
       <details className="cheatsheet">
         <summary>Cheat sheet</summary>
         <dl>
-          <dt>Variable</dt><dd><code>z</code>, or its parts <code>x</code> = Re z, <code>y</code> = Im z, polar <code>r</code> = |z|, <code>θ</code> = arg z (type <code>theta</code>) — mix freely: <code>x^2 + iy + z^2</code> · constants <code>i</code> <code>e</code> <code>π</code> (type <code>pi</code>)</dd>
+          <dt>Variable</dt><dd><code>z</code>, or its parts <code>x</code> = Re z, <code>y</code> = Im z, polar <code>r</code> = |z|, <code>θ</code> = arg z (type <code>theta</code>) — mix freely: <code>x^2 + iy + z^2</code>, or <code>f(r, θ) = …</code>, <code>f(x, y) = …</code> · constants <code>i</code> <code>e</code> <code>π</code> (type <code>pi</code>)</dd>
           <dt>Constant</dt><dd><code>a = 2i + 3</code> · a real number gets a slider</dd>
           <dt>Plot</dt><dd><code>w = az^2</code> or just <code>az^2</code> · <code>w</code> is the output, so use it on as many lines as you like</dd>
           <dt>Curve</dt><dd><code>z = cos(t) + i sin(t)</code> (or just an expression in <code>t</code>): named C, C₁, C₂, … · or name it: <code>{'C_1 = e^{it}'}</code></dd>

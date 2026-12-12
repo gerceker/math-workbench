@@ -134,8 +134,9 @@ saved with the line and doesn't shift the colours of the others.
 
 Write functions of `z`, of its parts `x` = Re z and `y` = Im z, of its polar coordinates `r` = |z| and `θ` = arg z
 (type `theta`; the angle in (−π, π], so it jumps across the negative real axis), or mix them: `w = x^2 + iy + z^2`,
-`w = r e^{2iθ}`. A line that defines `r` or `θ` itself (a slider `r = 1`, or `f(r, θ) = …` as a function's
-parameters) takes precedence over the polar meaning. Built-in constants:
+`w = r e^{2iθ}`. A function of two coordinates is a surface as well: `f(r, θ) = ri + θ` in polar, `f(x, y) = x + 2iy`
+in Cartesian (in either order), and the other lines can still call it, `f(2, 3)`. A line that defines `r` or `θ`
+itself (a slider `r = 1`) takes precedence over the polar meaning. Built-in constants:
 `i`, `e`, `π` (`\pi`), `τ` (`\tau` = 2π, also accepted in the t-range boxes as `tau`), `γ` (`\gamma`, the
 Euler–Mascheroni constant 0.5772156649…) and `ϕ` (`\phi` or `\varphi`, the golden ratio (1 + √5)/2). Each but `i` can be turned off in the settings (the sliders button over
 the list), under **Built-in constants**: its letter is then a name of your own (`τ = 2`).
