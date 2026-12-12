@@ -177,7 +177,7 @@ x, y and z are the coordinates, so a line that sets one of them is a graph rathe
 | | 2D view | 3D view |
 | --- | --- | --- |
 | `y = f(x)` (or `x = f(y)`) | a line | a curve on the plane z = 0, or with **extend 3D** (a box on its card) the wall {(x, f(x), z)} through the box |
-| `z = f(x, y)` | its level curves, about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view | a shaded surface with grid lines, cut at the box |
+| `z = f(x, y)` | its level curves: about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view, or, when that would leave one big blank patch (x² + y zoomed far out: huge at the sides, small in the middle), levels that split the view into about equal areas, each still rounded | a shaded surface with grid lines, cut at the box |
 
 They may use numbers, sliders and functions of the list. A graph can't use its own coordinate (`y = x + y`)
 or z; `y = 2` is a horizontal line. In 2D a graph is broken where it jumps across the view (the asymptotes of

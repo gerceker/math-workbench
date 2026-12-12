@@ -33,16 +33,59 @@ export function drawGraph(g: CanvasRenderingContext2D, v: View2D, item: GraphIte
   function lineTo(s: number, p: number) { if (item.axis === 'y') g.lineTo(s, p); else g.lineTo(p, s); }
 }
 
-/** A round step for about `n` levels over a range: 1, 2 or 5 × 10ⁿ. */
-function niceStep(range: number, n: number) {
-  const raw = range / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / mag;
+/** A round number near `x`: 1, 2 or 5 × 10ⁿ. */
+function nice(x: number) {
+  const mag = Math.pow(10, Math.floor(Math.log10(x))), r = x / mag;
   return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * mag;
 }
 
-/** The level curves of z = f(x, y) over the view (marching squares on a grid of about 5 px), at a
- *  round step chosen from the values in view (2nd to 98th percentile, about 12 levels). Returns the
- *  step, or null when f is constant or undefined over the view. */
-export function drawContours(g: CanvasRenderingContext2D, v: View2D, item: SurfaceItem): number | null {
+/** The shares of the view between neighbouring levels (and past the first and last): the largest,
+ *  and how many times the median share it is. */
+function gaps(sorted: number[], levels: number[]) {
+  const below = (L: number) => { let a = 0, b = sorted.length; while (a < b) { const m = (a + b) >> 1; if (sorted[m] < L) a = m + 1; else b = m; } return a / sorted.length; };
+  const shares: number[] = [];
+  let prev = 0;
+  for (const L of levels) { const f = below(L); shares.push(f - prev); prev = f; }
+  shares.push(1 - prev);
+  const most = Math.max(...shares), median = [...shares].sort((a, b) => a - b)[shares.length >> 1];
+  return { most, ratio: most / Math.max(median, 1e-9) };
+}
+
+/** Levels for the values in view (sorted). First evenly spaced round levels, about 12 over the 2nd to
+ *  98th percentile, which also show where f is steep. When those leave one large part of the view
+ *  without a curve (x² + y zoomed far out: huge at the sides, small in the middle), the levels are the
+ *  values at 14 evenly spaced fractions of the area instead (quantiles), each rounded to a round step
+ *  near half its gap to its neighbours. */
+export function contourLevels(sorted: number[]): number[] {
+  const q = (f: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))];
+  const lo = q(0.02), hi = q(0.98);
+  if (!(hi - lo > 1e-12 * Math.max(1, Math.abs(hi)))) return [];
+  const clean = (r: number, s: number) => (Math.abs(r) < s * 1e-9 ? 0 : +r.toPrecision(12));
+
+  const step = nice((hi - lo) / 12), even: number[] = [];
+  for (let L = Math.ceil(lo / step) * step; L <= hi && even.length < 40; L += step) even.push(clean(L, step));
+  // Uneven (sin x, whose troughs take a fifth of the view) is fine; one share far larger than the
+  // rest is a blank patch.
+  const g = gaps(sorted, even);
+  if (g.most <= 0.15 || g.ratio <= 4) return even;
+
+  const count = 14, out: number[] = [];
+  const raw = Array.from({ length: count }, (_, i) => q((i + 0.5) / count));
+  raw.forEach((L, i) => {
+    // Half the gap to the neighbours; never zero where values repeat.
+    const gap = Math.max((raw[Math.min(i + 1, count - 1)] - raw[Math.max(i - 1, 0)]) / 2, Math.abs(L) * 1e-6, (hi - lo) * 1e-12);
+    let s = nice(gap / 2);
+    // Values growing tenfold from level to level (eˣ) round on their own scale, not to 0.
+    if (Math.round(L / s) === 0 && Math.abs(L) > gap / 8) s = nice(Math.abs(L) / 2);
+    const r = clean(Math.round(L / s) * s, s);
+    if (r > q(0) && r < q(1) && out[out.length - 1] !== r) out.push(r);
+  });
+  return out.length ? out : even;
+}
+
+/** The level curves of z = f(x, y) over the view (marching squares on a grid of about 5 px), at the
+ *  levels of contourLevels. Draws nothing when f is constant or undefined over the view. */
+export function drawContours(g: CanvasRenderingContext2D, v: View2D, item: SurfaceItem) {
   const cols = Math.max(8, Math.ceil(v.w / 5)), rows = Math.max(8, Math.ceil(v.h / 5));
   const vals = new Float64Array((cols + 1) * (rows + 1));
   const finite: number[] = [];
@@ -56,13 +99,10 @@ export function drawContours(g: CanvasRenderingContext2D, v: View2D, item: Surfa
       if (Number.isFinite(z)) finite.push(z);
     }
   }
-  if (finite.length < 4) return null;
+  if (finite.length < 4) return;
   finite.sort((a, b) => a - b);
-  const lo = finite[Math.floor(finite.length * 0.02)], hi = finite[Math.ceil(finite.length * 0.98) - 1];
-  if (!(hi - lo > 1e-12 * Math.max(1, Math.abs(hi)))) return null;
-  const step = niceStep(hi - lo, 12);
-  const levels: number[] = [];
-  for (let L = Math.ceil(lo / step) * step; L <= hi && levels.length < 40; L += step) levels.push(Math.abs(L) < step * 1e-9 ? 0 : L);
+  const levels = contourLevels(finite);
+  if (!levels.length) return;
 
   const sx = (i: number) => (v.w * i) / cols, sy = (j: number) => (v.h * j) / rows;
   g.save();
@@ -97,5 +137,4 @@ export function drawContours(g: CanvasRenderingContext2D, v: View2D, item: Surfa
   }
   g.stroke();
   g.restore();
-  return step;
 }
