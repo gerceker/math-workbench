@@ -11,7 +11,8 @@ import { SCENE } from '../../shared/palette';
 import { SEQUENTIAL_LUT, divergingCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { Labels, type LabelItem } from '../../shared/plot3d/Labels';
 import { fmtNum } from '../../shared/format';
-import type { CurveItem, FieldItem, HeatItem, VectorItem } from './App';
+import type { CurveItem, FieldItem, GraphItem, HeatItem, SurfaceItem, VectorItem } from './App';
+import { GraphWall, Surface3D } from './Graphs3D';
 import { HeatCloud } from './HeatCloud';
 import { curveArrow, sampleCurve, type P3 } from './curves';
 import { prettyName } from './math/compile';
@@ -51,7 +52,7 @@ function arrowGeometry() {
   return g;
 }
 
-export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[] }) {
+export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; graphs: GraphItem[]; surfaces: SurfaceItem[] }) {
   // div(F): the first one shown fills the box with coloured dots.
   const heat = heats[0] ?? null;
   const [heatScale, setHeatScale] = useState(1);
@@ -154,6 +155,8 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         dpr={[1, 2]}
         camera={{ position: [S * 2.4, -S * 2.9, S * 2.0], fov: 38, near: 0.01, far: 1000, up: [0, 0, 1] }}
         onContextMenu={(e) => e.preventDefault()}
+        // Clipping planes in materials (surfaces cut at the box), before any shader is compiled.
+        onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
       >
         <color attach="background" args={[C.bg]} />
         <ambientLight intensity={0.85} />
@@ -175,6 +178,9 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
           ))}
         {heat && <HeatCloud heat={heat} S={S} center={[cx, cy, cz]} k={k} z0={z0} density={n} onScale={setHeatScale} />}
         {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
+        {graphs.map((g) => <GraphTrace key={g.key} graph={g} center={[cx, cy, cz]} k={k} R={R} />)}
+        {graphs.map((g) => g.extend && <GraphWall key={g.key} graph={g} center={[cx, cy, cz]} k={k} S={S} />)}
+        {surfaces.map((s) => <Surface3D key={s.key} surface={s} center={[cx, cy, cz]} k={k} S={S} lineColor={C.frame} />)}
         {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} point={settings.vectorStyle === 'point'} />)}
         <Labels items={labels} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
@@ -202,14 +208,16 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
             {flow && <span className="vf-legend-note">flow of {prettyName(fields[0].name)}</span>}
           </div>
         )}
-        {curves.length + vectors.length > 0 && (
+        {curves.length + vectors.length + graphs.length + surfaces.length > 0 && (
           <div className="vf-legend-list">
+            {graphs.map((g) => <span key={g.key}><i className="curve" style={{ background: g.color }} />{g.axis} = f({g.axis === 'y' ? 'x' : 'y'}){g.extend ? ', along z' : ''}</span>)}
+            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />z = f(x, y)</span>)}
             {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? prettyName(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{prettyName(c.name)}</span>)}
           </div>
         )}
         {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
-        {!fields.length && !curves.length && !vectors.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && !graphs.length && !surfaces.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
       <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>
@@ -572,7 +580,7 @@ function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, numb
     return out;
   }, [curve, cx, cy, cz, k]); // eslint-disable-line
   const arrow = useMemo(() => {
-    const a = curveArrow(curve);
+    const a = curve.noArrow ? null : curveArrow(curve);
     if (!a) return null;
     const at = toScene(a.at);
     if (at.some((v) => Math.abs(v) > S)) return null;
@@ -590,6 +598,24 @@ function Curve3D({ curve, center, k }: { curve: CurveItem; center: [number, numb
       )}
     </group>
   );
+}
+
+/** y = f(x) (or x = f(y)) on the plane z = 0: a curve with no arrow across the box. */
+function GraphTrace({ graph, center, k, R }: { graph: GraphItem; center: [number, number, number]; k: number; R: number }) {
+  const [cx, cy] = center;
+  const { fn, axis, color, key } = graph;
+  const curve = useMemo((): CurveItem => ({
+    key, name: '', param: axis === 'y' ? 'x' : 'y', dim: 2, color, noArrow: true,
+    tMin: (axis === 'y' ? cx : cy) - R, tMax: (axis === 'y' ? cx : cy) + R,
+    fn: (t, out) => {
+      let w = NaN;
+      try { w = fn(t); } catch { w = NaN; }
+      if (axis === 'y') { out[0] = t; out[1] = w; } else { out[0] = w; out[1] = t; }
+      out[2] = 0;
+      return Number.isFinite(w);
+    },
+  }), [fn, axis, color, key, cx, cy, R]);
+  return <Curve3D curve={curve} center={center} k={k} />;
 }
 
 /** A constant vector: an arrow from the origin to a (scene units), cut where it leaves the box (its

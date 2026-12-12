@@ -25,7 +25,11 @@ export type HeatItem = { key: string; label: string; op: 'div' | 'curl'; dim: 2 
 /** div(F)(p) or curl(F)(p) on the 2D plane: a probe at (x, y) (z: its third coordinate, if any), its
  *  value there (a 3D field's curl: the z part), its row, and whether its point can be dragged. */
 export type ProbeItem = Probe & { z: number | null; row: string; movable: boolean };
-export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number };
+export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; fn: CurveFn; color: string; tMin: number; tMax: number; noArrow?: boolean };
+/** y = f(x) (axis 'y') or x = f(y) (axis 'x'); in 3D on the plane z = 0, or a wall along z (extend). */
+export type GraphItem = { key: string; axis: 'x' | 'y'; fn: (u: number) => number; color: string; line: number; extend: boolean };
+/** z = f(x, y). */
+export type SurfaceItem = { key: string; fn: (x: number, y: number) => number; color: string; line: number };
 
 export default function App() {
   // Dropped points belong to this visit of the page.
@@ -64,6 +68,8 @@ export default function App() {
   const vectors: VectorItem[] = [];
   const heats: HeatItem[] = [];
   const probes: ProbeItem[] = [];
+  const graphs: GraphItem[] = [];
+  const surfaces: SurfaceItem[] = [];
   let n = 0;
   results.forEach((r, i) => {
     if (r.kind === 'calcAt' && !rows[i].hidden) {
@@ -72,10 +78,12 @@ export default function App() {
         value: r.value[r.value.length - 1], row: rows[i].id, movable: r.constant,
       });
     }
-    if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector' && r.kind !== 'calc') return;
+    if (r.kind !== 'field' && r.kind !== 'curve' && r.kind !== 'vector' && r.kind !== 'calc' && r.kind !== 'graph' && r.kind !== 'surface') return;
     const row = rows[i];
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
+    if (r.kind === 'graph') { graphs.push({ key: row.id, axis: r.axis, fn: r.fn, color, line: i + 1, extend: !!row.extend3d }); return; }
+    if (r.kind === 'surface') { surfaces.push({ key: row.id, fn: r.fn, color, line: i + 1 }); return; }
     if (r.kind === 'calc') {
       // In 3D the curl is a field of its own; the divergence (and in 2D the curl) a heat map.
       if (r.fn && view === '3d') fields.push({ key: row.id, name: calcLabel(r), dim: 3, fn: r.fn, color, line: i + 1 });
@@ -93,7 +101,9 @@ export default function App() {
       <div className="vf-workspace">
         <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
         <main className="vf-stage">
-          {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} probes={probes} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} />}
+          {view === '2d'
+            ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} probes={probes} graphs={graphs} surfaces={surfaces} />
+            : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} graphs={graphs} surfaces={surfaces} />}
           <Controls fields={fields} vectors={vectors.length > 0} probes={probes} />
         </main>
       </div>

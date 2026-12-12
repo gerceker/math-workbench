@@ -29,6 +29,8 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //                ∫_C F ds, a vector, component by component. (F · ds, with the dot, is the circulation.)
 //   flux (2D)    ∮_C F · n ds (n̂, \vec n): ∫ F · n |r′| dt across a plane curve, n to the right of its
 //                direction (outward around an anticlockwise loop): ∫ (u y′ − v x′) dt.
+//   a graph      y = f(x) (x = f(y)): a line in the plane; in 3D on the plane z = 0, or a wall along z
+//   a surface    z = f(x, y): a surface in 3D, level curves in 2D
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -52,6 +54,10 @@ export type LineResult =
   | { kind: 'curve'; name: string; dim: 2 | 3; fn: CurveFn; param: string }
   | { kind: 'value'; name: string; value: number; slider: boolean }
   | { kind: 'variable'; name: string }
+  /** y = f(x) (axis 'y'; fn takes x) or x = f(y) (axis 'x'; fn takes y). */
+  | { kind: 'graph'; axis: 'x' | 'y'; fn: (u: number) => number }
+  /** z = f(x, y). */
+  | { kind: 'surface'; fn: (x: number, y: number) => number }
   | { kind: 'function'; name: string; params: string[] }
   /** div(F) or curl(F). scalar: the divergence, or the curl's z component (the 2D curl), at each
    *  point; fn: the curl as a field (3D), null for div. dim: that of F. */
@@ -581,13 +587,19 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
   const curveParam = new Map<Line, string>();
   const curveNames = new Set<string>();
   const vecNames = () => new Set(vecLines.keys());
+  const graphLines = new Set<Line>(); // y = …, x = …, z = …
   // Every function the lines define, before they are sorted: g(1, 2) calls g, it is not g times a list.
   const funcLines = new Set(lines.flatMap((L) => (L.def?.kind === 'func' ? [L.def.name] : [])));
   const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr, undefined, funcLines));
   for (const L of lines) {
     const d = L.def;
     if (!d || L.error || d.kind === 'expr') continue;
-    if (AXES.has(d.name)) { L.error = `${d.name} is a coordinate: it can't be defined`; continue; }
+    // y = f(x), x = f(y), z = f(x, y): graphs and surfaces (the coordinates keep their meaning elsewhere).
+    if (AXES.has(d.name)) {
+      if (d.kind === 'assign') graphLines.add(L);
+      else L.error = `${d.name} is a coordinate: write ${d.name} = …, a ${d.name === 'z' ? 'surface' : 'graph'}`;
+      continue;
+    }
     if (isConstant(d.name)) {
       const shown: Record<string, string> = { Pi: 'π', Pi2: 'π', ExponentialE: 'e', gamma: 'γ', tau: 'τ', phi: 'ϕ' };
       L.error = `${shown[d.name] ?? d.name} is a built-in constant: turn it off in the settings to use it as a name`;
@@ -1194,6 +1206,31 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
   }
 
   /** Whether a compiled expression changes with x, y or z (tried at two points). */
+  /** Whether f changes with one coordinate (tried at two points). */
+  const moves = (f: Fn, axis: Axis) => [[0.613, -0.37, 0.41], [-1.27, 0.83, -0.59]].some(([x, y, z]) => {
+    const e: Env = { x, y, z, args: [] }, a = f(e);
+    e[axis] += 0.731;
+    const b = f(e);
+    return !Object.is(a, b) && !(Number.isNaN(a) && Number.isNaN(b));
+  });
+  /** y = f(x), x = f(y): a graph; z = f(x, y): a surface. Of a number, without the coordinate it gives. */
+  function graph(d: Extract<Def, { kind: 'assign' }>): LineResult {
+    const v = d.name as Axis;
+    if (isVec(d.expr, vecNames(), funcs)) throw new Error(`${v} = … takes a number, not a vector`);
+    const f = node(d.expr, []);
+    const free = v === 'z' ? 'f(x, y)' : v === 'y' ? 'f(x)' : 'f(y)';
+    if (moves(f, v)) throw new Error(`${v} = … can't use ${v} itself: write ${v} = ${free}`);
+    if (v === 'z') {
+      const e: Env = { x: 0, y: 0, z: 0, args: [] };
+      return { kind: 'surface', fn: (x, y) => { e.x = x; e.y = y; return f(e); } };
+    }
+    if (moves(f, 'z')) throw new Error(`${v} = … is a graph in the plane: it can't use z (a surface is z = f(x, y))`);
+    const e: Env = { x: 0, y: 0, z: 0, args: [] };
+    return v === 'y'
+      ? { kind: 'graph', axis: 'y', fn: (u) => { e.x = u; return f(e); } }
+      : { kind: 'graph', axis: 'x', fn: (u) => { e.y = u; return f(e); } };
+  }
+
   const varies = (f: Fn) => {
     const a = f({ x: 0, y: 0, z: 0, args: [] }), b = f({ x: 0.731, y: -1.37, z: 0.517, args: [] });
     return !Object.is(a, b);
@@ -1221,6 +1258,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
   }
   const build = (L: Line): LineResult => {
     const d = L.def!;
+    if (graphLines.has(L)) return graph(d as Extract<Def, { kind: 'assign' }>);
     const param = curveParam.get(L);
     if (param) {
       const { fn, dim } = curve(d.expr, param);

@@ -11,7 +11,8 @@ import { TracerBar, TracerLayer, tracerGrab } from '../../shared/plot2d/tracers'
 import { SCENE } from '../../shared/palette';
 import { fmtNum } from '../../shared/format';
 import { divCurl, prettyName as pretty } from './math/compile';
-import type { CurveItem, FieldItem, HeatItem, ProbeItem, VectorItem } from './App';
+import type { CurveItem, FieldItem, GraphItem, HeatItem, ProbeItem, SurfaceItem, VectorItem } from './App';
+import { drawContours, drawGraph } from './graphs2d';
 import { drawProbes, grabProbe } from '../../shared/plot2d/probes';
 import { probeLatex } from './math/drag';
 import { drawHeat } from '../../shared/plot2d/heat';
@@ -41,7 +42,7 @@ function fieldsScale(fields: FieldItem[], v: View2D, zSlice: number) {
   return magnitudeScale(fields.map((f) => (x: number, y: number) => (f.fn(x, y, zSlice, t) ? Math.hypot(t[0], t[1]) : NaN)), v);
 }
 
-export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; probes: ProbeItem[] }) {
+export function Plot2D({ fields, curves, vectors, heats, probes: allProbes, graphs, surfaces }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; probes: ProbeItem[]; graphs: GraphItem[]; surfaces: SurfaceItem[] }) {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const theme = useTheme((s) => s.theme);
@@ -141,12 +142,13 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, heat, probes, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax, draw.version]}
+        deps={[fields, curves, vectors, graphs, surfaces, heat, probes, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax, draw.version]}
         drawUnder={(g, v) => {
           if (heat) {
             const hs = drawHeat(g, v, heat.scalar, z0, flow ? 0.55 : 0.8);
             if (hs !== heatScale) queueMicrotask(() => setHeatScale(hs));
           }
+          for (const s of surfaces) drawContours(g, v, s);
           if (!fields.length) return;
           const scaleH = settings.colorAuto ? fieldsScale(fields, v, z0) : settings.colorMax;
           if (Math.abs(scaleH - H) > 1e-12 * Math.max(1, H)) queueMicrotask(() => setH(scaleH));
@@ -206,7 +208,7 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
             }
           });
         }}
-        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); draw.paint(g, v); }}
+        drawOver={(g, v) => { for (const gr of graphs) drawGraph(g, v, gr); drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); draw.paint(g, v); }}
         grab={(sx, sy, v, hover) => draw.grab(sx, sy, v, hover) ?? tracerGrab(sx, sy, v, hover) ?? grabProbe(probes, sx, sy, v, (p) => p.movable, (p, x, y, view) => {
           // Dragging a probe rewrites the point of its line; off the plane removes the line.
           const { rows, setLatex } = useStore.getState();
@@ -239,15 +241,17 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
             {(streams || flow) && <span className="vf-legend-note">{streams ? 'streamlines' : 'flow'} of {pretty(fields[0].name)}</span>}
           </div>
         )}
-        {curves.length + vectors.length > 0 && (
+        {curves.length + vectors.length + graphs.length + surfaces.length > 0 && (
           <div className="vf-legend-list">
+            {graphs.map((gr) => <span key={gr.key}><i className="curve" style={{ background: gr.color }} />{gr.axis} = f({gr.axis === 'y' ? 'x' : 'y'})</span>)}
+            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />z = f(x, y): level curves</span>)}
             {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? pretty(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{pretty(c.name)}</span>)}
           </div>
         )}
         {any3D && <div className="vf-legend-note">3D fields: the plane z = {fmtNum(z0)}</div>}
         {curves.some((c) => c.dim === 3) && <div className="vf-legend-note">3D curves: seen from above (x, y)</div>}
-        {!fields.length && !curves.length && !vectors.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && !graphs.length && !surfaces.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
 
       <ProbeCard probe={probe} fields={fields} heats={heats} z={z0} scale={settings.range} polar={!!settings.polar} />

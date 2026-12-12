@@ -170,6 +170,20 @@ once around for 0 ≤ t ≤ 2π; an open one runs over 0 ≤ t ≤ π, slowing t
 and dropping points both take the drag, so turning one on turns the other off. The fitting is shared with the
 complex grapher (`shared/plot2d/fourierFit.ts`), which writes the same curve as z = Σ cₖ e^{ikt}.
 
+### Graphs and surfaces
+
+x, y and z are the coordinates, so a line that sets one of them is a graph rather than a variable:
+
+| | 2D view | 3D view |
+| --- | --- | --- |
+| `y = f(x)` (or `x = f(y)`) | a line | a curve on the plane z = 0, or with **extend 3D** (a box on its card) the wall {(x, f(x), z)} through the box |
+| `z = f(x, y)` | its level curves, about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view | a shaded surface with grid lines, cut at the box |
+
+They may use numbers, sliders and functions of the list. A graph can't use its own coordinate (`y = x + y`)
+or z; `y = 2` is a horizontal line. In 2D a graph is broken where it jumps across the view (the asymptotes of
+tan x), the level curves are marching squares on a grid of about 5 px (`graphs2d.ts`); the 3D wall and
+surface are in `Graphs3D.tsx`.
+
 An undefined name gets a **Define** button, which adds `name = 1`.
 
 **ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, · and ×; under **Calculus** ∇·, ∇× and the ∂ partial
@@ -220,6 +234,8 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors, drawing curves |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
+| `graphs2d.ts` | 2D view: graphs y = f(x), x = f(y) as lines, and the level curves of z = f(x, y) |
+| `Graphs3D.tsx` | 3D view: graph walls along z and surfaces z = f(x, y), cut at the box |
 | `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
 | `SettingsPanel.tsx` | The settings under the list's header (view size, colour scale, density, grid, constants) |

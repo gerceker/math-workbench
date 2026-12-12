@@ -64,7 +64,7 @@ declared ready for the next one, independently of its number.
 | Tool | Version |
 | --- | --- |
 | Complex grapher | `beta-1.16.0` |
-| Multivariable calculator | `alpha-0.18.0` |
+| Multivariable calculator | `alpha-0.19.0` |
 
 ## Deploy (GitHub Pages)
 

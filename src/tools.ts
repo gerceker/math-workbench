@@ -44,7 +44,7 @@ export const TOOLS: Tool[] = [
     tags: ['2D', '3D', 'ℝ² → ℝ²', 'ℝ³ → ℝ³'],
     art: 'multivariable',
     page: lazy(() => import('./tools/vector')),
-    version: { stage: 'alpha', number: '0.18.0' },
+    version: { stage: 'alpha', number: '0.19.0' },
     oldPaths: ['vector-fields'],
   },
 ];

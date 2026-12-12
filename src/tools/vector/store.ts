@@ -8,7 +8,7 @@ import { hatUnits } from './math/units';
 // under its own key.
 
 /** tMin / tMax: a curve's own parameter interval; null or absent = the default (settings.tMin / tMax). */
-export type Row = { id: string; latex: string; hidden: boolean; tMin?: number | null; tMax?: number | null };
+export type Row = { id: string; latex: string; hidden: boolean; tMin?: number | null; tMax?: number | null; extend3d?: boolean };
 
 export type Settings = {
   view: '2d' | '3d';
@@ -77,6 +77,8 @@ type State = {
   moveRow: (from: string, to: string) => void;
   toggleHidden: (id: string) => void;
   setTRange: (id: string, tMin: number | null, tMax: number | null) => void;
+  /** A graph y = f(x) in 3D: a wall along z (on) or a curve on the plane z = 0 (off). */
+  setExtend3d: (id: string, on: boolean) => void;
   setFocus: (id: string | null) => void;
   setSettings: (s: Partial<Settings>) => void;
   resetView: () => void;
@@ -138,6 +140,7 @@ export const useStore = create<State>()(
         }),
       toggleHidden: (id) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, hidden: !r.hidden } : r)) })),
       setTRange: (id, tMin, tMax) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, tMin, tMax } : r)) })),
+      setExtend3d: (id, on) => set((s) => ({ rows: s.rows.map((r) => (r.id === id ? { ...r, extend3d: on } : r)) })),
       setFocus: (focusId) => set({ focusId }),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       resetView: () => set((s) => ({
