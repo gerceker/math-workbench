@@ -19,3 +19,5 @@
 }
 .view-settings-pop .field label { white-space: nowrap; }
 .view-settings-pop .field input[type=range] { width: 120px; min-width: 0; }
+/* Under the settings button: it stands apart from the zoom buttons. */
+.view-settings-divider { display: block; height: 1px; margin: 3px 5px; background: var(--line); }

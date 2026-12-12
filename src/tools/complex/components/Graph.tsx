@@ -355,6 +355,8 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
       )}
 
       <div className="view-tools">
+        <ViewSettingsButton><GraphSettings /></ViewSettingsButton>
+        <span className="view-settings-divider" aria-hidden="true" />
         <button title="Zoom in" onClick={() => zoom(0.8)}>
           <Icon d="M12 5v14M5 12h14" />
         </button>
@@ -364,7 +366,6 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
         <button title="Reset view and domain" onClick={resetView}>
           <Icon d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
         </button>
-        <ViewSettingsButton><GraphSettings /></ViewSettingsButton>
         {is2D && <CoordSwitch polar={!!settings.polar} onChange={(polar) => useStore.getState().setSettings({ polar })} />}
       </div>
 

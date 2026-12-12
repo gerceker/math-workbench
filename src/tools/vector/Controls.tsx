@@ -90,6 +90,8 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
       </div>
 
       <div className="vf-view-tools">
+        <ViewSettingsButton><GraphSettings dim={fields[0]?.dim ?? 3} /></ViewSettingsButton>
+        <span className="view-settings-divider" aria-hidden="true" />
         <button onClick={() => zoom(1 / 1.25)} title="Zoom in" aria-label="Zoom in">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
         </button>
@@ -99,7 +101,6 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
         <button onClick={reset} title="Back to the default view" aria-label="Reset the view">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
         </button>
-        <ViewSettingsButton><GraphSettings dim={fields[0]?.dim ?? 3} /></ViewSettingsButton>
         {is2d && <CoordSwitch polar={s.polar} onChange={(polar) => set({ polar })} />}
       </div>
     </>
