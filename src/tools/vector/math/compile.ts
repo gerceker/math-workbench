@@ -25,6 +25,8 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //                At a point: ∂f/∂x(1, 2). Worked out numerically.
 //   circulation  ∮_C F · dr (also ∫_C, d\vec r, any field after it: ∮_C (−y, x) · dr): the line integral
 //                ∫ F(r(t)) · r′(t) dt along the curve C of the list over its t interval, a number.
+//   arc length   ∫_C f ds: ∫ f(r(t)) |r′(t)| dt, a number (∫_C ds: the length of C); of a vector,
+//                ∫_C F ds, a vector, component by component. (F · ds, with the dot, is the circulation.)
 //   flux (2D)    ∮_C F · n ds (n̂, \vec n): ∫ F · n |r′| dt across a plane curve, n to the right of its
 //                direction (outward around an anticlockwise loop): ∫ (u y′ − v x′) dt.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
@@ -198,7 +200,7 @@ const CROSS = 'CrossMark';
 /** Whether a coefficient holds a vector (a name in vecs) or a ×: then it is not a plain number times
  *  î or a list, and the term is read as a product of vectors instead (a · î, a × (1, 0, 0)). */
 function hasVecPart(j: Json, vecs?: Set<string>): boolean {
-  if (head(j) === 'LineIntegral') return false; // a number
+  if (head(j) === 'LineIntegral') return arcOfVector(j, vecs); // a number, but ∫_C F ds of a vector
   const n = nameOf(j);
   if (n !== null) return n === CROSS || !!vecs?.has(n);
   return isArr(j) && j.slice(1).some((c) => hasVecPart(c, vecs));
@@ -293,6 +295,14 @@ function mentions(j: Json, s: string): boolean {
   return j.some((c, k) => (k > 0 || typeof c !== 'string') && mentions(c, s));
 }
 
+/** Whether a line integral node is ∫_C F ds of a vector (a vector; every other kind is a number). */
+function arcOfVector(j: Json, vecs?: Set<string>, funcs?: Map<string, unknown>): boolean {
+  if (!isArr(j) || j[4] !== 'arc' || head(j[3]) !== 'Delimiter') return false;
+  const items = delimited(j[3] as Json[]);
+  if (items.length !== 1) return items.length === 2 || items.length === 3;
+  return funcs ? isVec(items[0], vecs ?? new Set(), funcs) : hasVecPart(items[0], vecs) || components(items[0], vecs) !== null;
+}
+
 /** Whether a product with · and × is a vector: × first joins its neighbours (a vector unless both are
  *  numbers: a × b, or 2 × a), then the factors multiply left to right, two vectors making a number
  *  (a · b). So it is a vector when an odd number of the joined factors are. */
@@ -323,6 +333,7 @@ function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean
   switch (h) {
     case 'Add': case 'Subtract': case 'Negate': return args.some((a) => isVec(a, vecs, funcs));
     case 'Divide': return isVec(args[0], vecs, funcs);
+    case 'LineIntegral': return arcOfVector(j, vecs, funcs);
     case 'Delimiter': { const items = delimited(j); return items.length === 1 && isVec(items[0], vecs, funcs); }
     case 'Multiply': return productIsVec(args, vecs, funcs);
     case 'InvisibleOperator': {
@@ -380,8 +391,8 @@ const PD_BELOW = /\\partial\s*\{?\s*([xyz])\s*\}?\s*(?:\^\s*\{?\s*(\d)\s*\}?)?/g
 const LINE_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*d\s*(?:\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])|\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z])\s*\}|([a-zA-Z])(?![a-zA-Z]))/g;
 // \oint_{C} body \cdot n \, ds (n, \hat n, \vec n, \mathbf n): the flux across C.
 const FLUX_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*(?:\\(?:hat|vec)\s*\{\s*(?:\\(?:mathbf|boldsymbol|bm)\s*\{\s*n\s*\}|n)\s*\}|\\(?:hat|vec)\s*n|\\(?:mathbf|boldsymbol|bm)\s*\{\s*n\s*\}|n)\s*(?:\\[,;:!]\s*)*d\s*s(?![a-zA-Z])/g;
-/** ∫_C f ds (by arc length): not yet. */
-const LINE_INT_S = 'LineIntS';
+// \int_{C} body ds, no dot: by the arc length (what is left after the two above).
+const ARC_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*(?:\\[,;:!]\s*)*d\s*s(?![a-zA-Z])/g;
 /** A differential that is not dr: ∫_C F · dd. */
 const LINE_INT_D = 'LineIntD';
 
@@ -428,11 +439,17 @@ function normalize(latex: string) {
     })
     .replace(LINE_INT, (_, o: string, curve: string, body: string, ...ds: (string | undefined)[]) => {
       const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
-      // d and r (the point of the curve), or the curve's own name: ∮_γ F · dγ. ds is the arc length.
+      // d and r (the point of the curve), s or l (the step along it, as a vector), or the curve's own
+      // name: ∮_γ F · dγ.
       const d = ds.slice(0, 4).find(Boolean);
       const own = c.replace(/\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])/, '$1$2').replace(/_.*$/, '').trim();
-      const op = d === 's' ? LINE_INT_S : d !== 'r' && d !== own ? LINE_INT_D : o ? 'LineOint' : 'LineInt';
+      const op = d !== 'r' && d !== 's' && d !== 'l' && d !== own ? LINE_INT_D : o ? 'LineOint' : 'LineInt';
       return `\\operatorname{${op}}\\left(${c}\\right)\\left(${body.trim() || '\\placeholder{}'}\\right)`;
+    })
+    // ∫_C f ds: ArcInt (ArcOint); nothing before ds is the length, ∫_C 1 ds.
+    .replace(ARC_INT, (_, o: string, curve: string, body: string) => {
+      const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
+      return `\\operatorname{${o ? 'ArcOint' : 'ArcInt'}}\\left(${c}\\right)\\left(${body.trim() || '1'}\\right)`;
     })
     .trim();
 }
@@ -447,7 +464,8 @@ function parse(latex: string): Json {
   return lineIntegrals(json);
 }
 
-/** LineInt (C) (F), side by side in a product, as one node ["LineIntegral", closed, C, F]. */
+/** LineInt (C) (F), side by side in a product, as one node ["LineIntegral", closed, C, F, kind]: kind
+ *  'flux' (F · n ds), 'arc' (f ds) or none (F · dr). */
 function lineIntegrals(j: Json): Json {
   if (!isArr(j)) return j;
   const kids = j.map((c, k) => (k === 0 ? c : lineIntegrals(c)));
@@ -455,11 +473,10 @@ function lineIntegrals(j: Json): Json {
   const out: Json[] = ['InvisibleOperator'];
   for (let k = 1; k < kids.length; k++) {
     const n = nameOf(kids[k]);
-    if (n === 'FluxInt' || n === 'FluxOint') {
-      out.push(['LineIntegral', n === 'FluxOint', kids[k + 1], kids[k + 2], 'flux']);
+    if (n === 'FluxInt' || n === 'FluxOint' || n === 'ArcInt' || n === 'ArcOint') {
+      out.push(['LineIntegral', n.endsWith('Oint'), kids[k + 1], kids[k + 2], n.startsWith('Flux') ? 'flux' : 'arc']);
       k += 2;
-    } else if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S || n === LINE_INT_D) {
-      if (n === LINE_INT_S) throw new Error('∫ f ds, along the arc length, comes later: the circulation is ∮_C F · dr, the flux ∮_C F · n ds');
+    } else if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_D) {
       if (n === LINE_INT_D) throw new Error('A line integral ends in dr, the step along the curve: ∮_C F · dr');
       out.push(['LineIntegral', n === 'LineOint', kids[k + 1], kids[k + 2]]);
       k += 2;
@@ -754,7 +771,10 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       // \arctan(y, x): the angle of (x, y), as atan2.
       case 'Arctan': if (args.length === 2) { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); } break;
       case 'Equal': throw new Error('Only one = in a line');
-      case 'LineIntegral': return lineIntegral(args[0] === true, args[1], args[2], params, args[3] === 'flux');
+      case 'LineIntegral': {
+        if (args[3] === 'arc') { const r = arcIntegral(args[0] === true, args[1], args[2], params); if ('v' in r) throw new Error('∫_C F ds of a vector is a vector, where a number is needed: |…| is its length'); return r.s; }
+        return lineIntegral(args[0] === true, args[1], args[2], params, args[3] === 'flux');
+      }
     }
     if (UNARY[h] && args.length === 1) { const a = sub(0), f = UNARY[h]; return (e) => f(a(e)); }
     throw new Error(UNSUPPORTED[h] ?? `This tool can't work out ${h} yet`);
@@ -863,6 +883,11 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
         if (!rest.length) return v;
         const c = node(rest.length === 1 ? rest[0] : [h, ...rest], params);
         return { dim: v.dim, fs: map3((q) => { const a = v.fs[q]; return (e) => c(e) * a(e); }) };
+      }
+      case 'LineIntegral': {
+        const r = args[3] === 'arc' ? arcIntegral(args[0] === true, args[1], args[2], params) : null;
+        if (r && 'v' in r) return r.v;
+        break;
       }
       case 'Divide': {
         if (isVec(args[1], vecNames(), funcs)) throw new Error("A vector can't divide: divide by its length, a / |a|");
@@ -978,6 +1003,43 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
     if (!Number.isFinite(value)) throw new Error(`The field is not defined (or blows up) somewhere on ${nameLabel(name)}: ${sign} has no value`);
     const tidy = Math.abs(value) < 1e-10 ? 0 : value;
     return () => tidy;
+  }
+
+  /** ∫_C f ds = Σ w_k f(r(t_k)) |r′(t_k)|: a number, or of a vector a vector, component by component.
+   *  Worked out once unless it uses parameters of a function. */
+  function arcIntegral(closed: boolean, curveJ: Json, bodyJ: Json, params: string[]): { s: Fn } | { v: Vec } {
+    const sign = closed ? '∮' : '∫';
+    const cs = delimited(curveJ as Json[]);
+    const name = cs.length === 1 ? nameOf(cs[0]) : null;
+    if (!name) throw new Error(`Under ${sign} goes the name of a curve of the list: ${sign}_C f ds`);
+    const items = delimited(bodyJ as Json[]);
+    const body: Json = items.length === 1 ? items[0] : bodyJ;
+    const P = path(name, sign);
+    const speed = P.vel.map((r) => Math.hypot(r[0], r[1], r[2]));
+    const sum = (f: Fn): Fn => (e) => {
+      const env: Env = { x: 0, y: 0, z: 0, args: e.args };
+      let s = 0;
+      for (let k = 0; k < P.ws.length; k++) {
+        const p = P.pts[k];
+        env.x = p[0]; env.y = p[1]; env.z = p[2];
+        const d = f(env) * speed[k];
+        if (!Number.isFinite(d)) return NaN;
+        s += P.ws[k] * d;
+      }
+      return s;
+    };
+    const once = (f: Fn): Fn => {
+      if (params.length) return f;
+      const value = f({ x: 0, y: 0, z: 0, args: [] });
+      if (!Number.isFinite(value)) throw new Error(`The integrand is not defined (or blows up) somewhere on ${nameLabel(name)}: ${sign} has no value`);
+      const tidy = Math.abs(value) < 1e-10 ? 0 : value;
+      return () => tidy;
+    };
+    if (isVec(body, vecNames(), funcs)) {
+      const v = vec(body, params);
+      return { v: { dim: v.dim, fs: v.fs.map((f, q) => (q === 2 && v.dim === 2 ? ZERO : once(sum(f)))) as Vec['fs'] } };
+    }
+    return { s: once(sum(node(body, params))) };
   }
 
   /** ∂ⁿf/∂(axes) by nested central differences, the step growing with the order so that rounding

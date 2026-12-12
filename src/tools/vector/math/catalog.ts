@@ -27,6 +27,7 @@ export const CATALOG: CatalogGroup[] = [
       item('\\left(\\nabla\\times\\square\\right)\\left(\\square\\right)', '\\left(\\nabla\\times #0\\right)\\left(#?\\right)', 'curl at a point, (∇×F)(1, 2)'),
       item('\\oint_C\\square\\cdot d\\vec{r}', '\\oint_{#0}#?\\cdot d\\vec{r}', 'circulation ∮_C F · dr around a curve C of the list (type oint, then Enter)'),
       item('\\int_C\\square\\cdot d\\vec{r}', '\\int_{#0}#?\\cdot d\\vec{r}', 'line integral ∫_C F · dr along a curve C of the list, over its t interval (type int, then Enter)'),
+      item('\\int_C\\square\\,ds', '\\int_{#0}#?\\,ds', 'along the arc length, ∫_C f ds (∫_C ds: the length of C); of a vector F, the vector ∫_C F ds'),
       item('\\oint_C\\square\\cdot\\hat{n}\\,ds', '\\oint_{#0}#?\\cdot\\hat{n}\\,ds', 'flux ∮_C F · n ds out of a closed plane curve C (n to the right of its direction: outward around an anticlockwise loop)'),
       item('\\int_C\\square\\cdot\\hat{n}\\,ds', '\\int_{#0}#?\\cdot\\hat{n}\\,ds', 'flux ∫_C F · n ds across a plane curve C, over its t interval'),
       item('\\frac{\\partial\\square}{\\partial x}', '\\frac{\\partial #0}{\\partial #?}', 'partial derivative ∂f/∂x of a name: a number at each point, or of a field ∂F/∂x a new field (type del, then Enter)'),
