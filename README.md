@@ -6,7 +6,7 @@ has its own page and keeps its work in the browser (localStorage).
 | Tool | Page | Status |
 | --- | --- | --- |
 | [Complex grapher](src/tools/complex/README.md): functions w = f(z) as surfaces, domain colouring, vector fields with ∇·F and ∇×F, z → w maps, parametric curves, contour integrals | `#/complex` | ready |
-| [Vector fields](src/tools/vector/README.md): F(x, y) and F(x, y, z) written as `(u, v)`, `F = (u, v, w)` or `F = u i + v j + w k`; arrows and streamlines in 2D, arrows in a 3D box, divergence and curl at the pointer, partial derivatives, curves (typed or drawn) and the circulation ∮_C F · dr along them | `#/vector-fields` | ready |
+| [Vector fields](src/tools/vector/README.md): F(x, y) and F(x, y, z) written as `(u, v)`, `F = (u, v, w)` or `F = u i + v j + w k`; arrows and streamlines in 2D, arrows in a 3D box, divergence and curl at the pointer, partial derivatives, curves (typed or drawn) the circulation ∮_C F · dr along them and the flux ∮_C F · n ds across them | `#/vector-fields` | ready |
 | Multivariable functions: f(x, y) as surfaces and contour maps | `#/multivariable` | planned |
 
 ## Run
@@ -65,7 +65,7 @@ declared ready for the next one, independently of its number.
 | Tool | Version |
 | --- | --- |
 | Complex grapher | `beta-1.16.0` |
-| Vector fields | `alpha-0.17.0` |
+| Vector fields | `alpha-0.18.0` |
 
 ## Deploy (GitHub Pages)
 

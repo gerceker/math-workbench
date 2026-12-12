@@ -98,7 +98,15 @@ direction (the arrowhead on it): `∮_C (−y, x) · dr` around the unit circle 
 worked out by 5-point Gauss–Legendre quadrature on 120 panels (600 points, as the complex grapher's contour
 integrals), with r′(t) by a 4-point central difference: about 10 correct digits for smooth fields and curves.
 A field that blows up on the curve gives an error; one with a singularity the nodes happen to miss can still come
-out finite, so watch for poles on the curve. Flux integrals (∮ F · n ds) come later.
+out finite, so watch for poles on the curve.
+
+**Flux** across a plane curve: `∮_C F · n ds` (also `∫_C`, and n written `\hat n`, `\vec n` or `\mathbf n`; type
+`F*nds` after the curve's name). n is the unit normal to the right of the curve's direction, so around an
+anticlockwise loop it points out, and the value is ∫ F · n |r′| dt = ∫ (u y′ − v x′) dt over the curve's interval
+of t, by the same quadrature. By the divergence theorem it equals the integral of ∇·F over the inside of a closed
+loop: `∮_C (x, y) · n ds` around the unit circle is 2π, `(−y, x)` gives 0, and the point source (x, y)/(x² + y²)
+gives 2π for any loop around the origin. A 3D curve gives an error: in 3D, flux goes through a surface, which the
+tool can't draw yet.
 
 A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
 divergence or curl of a constant vector is a number or vector, `∇·F(2, 3) = 0`.

@@ -25,6 +25,8 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //                At a point: ∂f/∂x(1, 2). Worked out numerically.
 //   circulation  ∮_C F · dr (also ∫_C, d\vec r, any field after it: ∮_C (−y, x) · dr): the line integral
 //                ∫ F(r(t)) · r′(t) dt along the curve C of the list over its t interval, a number.
+//   flux (2D)    ∮_C F · n ds (n̂, \vec n): ∫ F · n |r′| dt across a plane curve, n to the right of its
+//                direction (outward around an anticlockwise loop): ∫ (u y′ − v x′) dt.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -359,8 +361,8 @@ function listError(n: number) {
 /** What to say about things Compute Engine reads but this tool doesn't work out. */
 const UNSUPPORTED: Record<string, string> = {
   Sum: 'Sums (Σ) are not supported yet', Product: 'Products (Π) are not supported yet',
-  Integrate: 'Write a line integral as ∮_C F · dr or ∫_C F · dr, with a curve C of the list',
-  CircularIntegrate: 'Write a line integral as ∮_C F · dr, with a curve C of the list', D: 'Derivatives are not supported here: write them out',
+  Integrate: 'Write a line integral as ∫_C F · dr (circulation) or ∫_C F · n ds (flux), with a curve C of the list',
+  CircularIntegrate: 'Write a line integral as ∮_C F · dr (circulation) or ∮_C F · n ds (flux), with a curve C of the list', D: 'Derivatives are not supported here: write them out',
   Derivative: 'Derivatives are not supported here: write them out', Prime: "Primes (f') are not supported here",
   PartialDerivative: 'Write a partial derivative as ∂/∂x (…), ∂f/∂x or ∂²f/∂x∂y',
   OverHat: 'î, ĵ, k̂ are vectors: write the field as u î + v ĵ, not inside (u, v)',
@@ -376,6 +378,8 @@ const PD_BELOW = /\\partial\s*\{?\s*([xyz])\s*\}?\s*(?:\^\s*\{?\s*(\d)\s*\}?)?/g
 // \int_{C} body \cdot d r: closed (\oint), the curve under it, the field, and the letter after d (r, \vec r,
 // \mathbf r, or another name).
 const LINE_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*d\s*(?:\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])|\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z])\s*\}|([a-zA-Z])(?![a-zA-Z]))/g;
+// \oint_{C} body \cdot n \, ds (n, \hat n, \vec n, \mathbf n): the flux across C.
+const FLUX_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*(?:\\(?:hat|vec)\s*\{\s*(?:\\(?:mathbf|boldsymbol|bm)\s*\{\s*n\s*\}|n)\s*\}|\\(?:hat|vec)\s*n|\\(?:mathbf|boldsymbol|bm)\s*\{\s*n\s*\}|n)\s*(?:\\[,;:!]\s*)*d\s*s(?![a-zA-Z])/g;
 /** ∫_C f ds (by arc length): not yet. */
 const LINE_INT_S = 'LineIntS';
 /** A differential that is not dr: ∫_C F · dd. */
@@ -418,6 +422,10 @@ function normalize(latex: string) {
     .replace(/\\([ij])math(?![a-zA-Z])/g, '$1')
     // ∮_C F · dr and ∫_C F · dr: the operator LineInt (LineOint) with the curve and the field in
     // brackets, read as one node by lineIntegrals (Compute Engine can't read F · dr).
+    .replace(FLUX_INT, (_, o: string, curve: string, body: string) => {
+      const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
+      return `\\operatorname{${o ? 'FluxOint' : 'FluxInt'}}\\left(${c}\\right)\\left(${body.trim() || '\\placeholder{}'}\\right)`;
+    })
     .replace(LINE_INT, (_, o: string, curve: string, body: string, ...ds: (string | undefined)[]) => {
       const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
       // d and r (the point of the curve), or the curve's own name: ∮_γ F · dγ. ds is the arc length.
@@ -447,8 +455,11 @@ function lineIntegrals(j: Json): Json {
   const out: Json[] = ['InvisibleOperator'];
   for (let k = 1; k < kids.length; k++) {
     const n = nameOf(kids[k]);
-    if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S || n === LINE_INT_D) {
-      if (n === LINE_INT_S) throw new Error('∫ f ds, along the arc length, comes later: for the circulation write ∮_C F · dr');
+    if (n === 'FluxInt' || n === 'FluxOint') {
+      out.push(['LineIntegral', n === 'FluxOint', kids[k + 1], kids[k + 2], 'flux']);
+      k += 2;
+    } else if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S || n === LINE_INT_D) {
+      if (n === LINE_INT_S) throw new Error('∫ f ds, along the arc length, comes later: the circulation is ∮_C F · dr, the flux ∮_C F · n ds');
       if (n === LINE_INT_D) throw new Error('A line integral ends in dr, the step along the curve: ∮_C F · dr');
       out.push(['LineIntegral', n === 'LineOint', kids[k + 1], kids[k + 2]]);
       k += 2;
@@ -743,7 +754,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       // \arctan(y, x): the angle of (x, y), as atan2.
       case 'Arctan': if (args.length === 2) { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); } break;
       case 'Equal': throw new Error('Only one = in a line');
-      case 'LineIntegral': return lineIntegral(args[0] === true, args[1], args[2], params);
+      case 'LineIntegral': return lineIntegral(args[0] === true, args[1], args[2], params, args[3] === 'flux');
     }
     if (UNARY[h] && args.length === 1) { const a = sub(0), f = UNARY[h]; return (e) => f(a(e)); }
     throw new Error(UNSUPPORTED[h] ?? `This tool can't work out ${h} yet`);
@@ -904,7 +915,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
 
   /** A curve of the list by name (an unnamed one by the name it is shown with, C, C₁, …), with its
    *  points and velocities at the Gauss nodes of its t interval, worked out once. */
-  const pathCache = new Map<string, { pts: number[][]; vel: number[][]; ws: number[] } | 'visiting'>();
+  const pathCache = new Map<string, { pts: number[][]; vel: number[][]; ws: number[]; dim: 2 | 3 } | 'visiting'>();
   function path(name: string, sign: string) {
     const hit = pathCache.get(name);
     const shown = nameLabel(name);
@@ -918,7 +929,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
     }
     pathCache.set(name, 'visiting');
     try {
-      const { fn } = curve(L.def!.expr, curveParam.get(L)!);
+      const { fn, dim } = curve(L.def!.expr, curveParam.get(L)!);
       const range = tRanges[L.index] ?? { tMin: 0, tMax: 2 * Math.PI };
       const { ts, ws } = gaussNodes(range.tMin, range.tMax, LINE_PANELS);
       const o: [number, number, number] = [0, 0, 0];
@@ -929,13 +940,14 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
         const [a, b, c, d] = [-2, -1, 1, 2].map((k) => at(t + k * h));
         return [0, 1, 2].map((q) => (a[q] - d[q] + 8 * (c[q] - b[q])) / (12 * h));
       });
-      const out = { pts: ts.map(at), vel, ws };
+      const out = { pts: ts.map(at), vel, ws, dim };
       pathCache.set(name, out);
       return out;
     } catch (e) { pathCache.delete(name); throw e; }
   }
-  /** ∮_C F · dr: Σ w_k F(r(t_k)) · r′(t_k). Worked out once unless F uses parameters of a function. */
-  function lineIntegral(closed: boolean, curveJ: Json, bodyJ: Json, params: string[]): Fn {
+  /** ∮_C F · dr: Σ w_k F(r(t_k)) · r′(t_k); the flux ∮_C F · n ds: Σ w_k (u y′ − v x′), n ds being
+   *  r′ turned a quarter clockwise. Worked out once unless F uses parameters of a function. */
+  function lineIntegral(closed: boolean, curveJ: Json, bodyJ: Json, params: string[], flux = false): Fn {
     const sign = closed ? '∮' : '∫';
     const cs = delimited(curveJ as Json[]);
     const name = cs.length === 1 ? nameOf(cs[0]) : null;
@@ -943,9 +955,11 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
     const items = delimited(bodyJ as Json[]);
     const body: Json = items.length === 1 ? items[0] : bodyJ;
     if (items.length === 0 || (items.length === 1 && head(items[0]) === 'Error')) throw new Error(`Write the field: ${sign}_C F · dr`);
-    if (!isVec(body, vecNames(), funcs)) throw new Error(`${sign}_C … · dr takes a vector field: ${sign}_C F · dr or ${sign}_C (−y, x) · dr`);
+    const tail = flux ? 'n ds' : 'dr';
+    if (!isVec(body, vecNames(), funcs)) throw new Error(`${sign}_C … · ${tail} takes a vector field: ${sign}_C F · ${tail} or ${sign}_C (−y, x) · ${tail}`);
     const v = vec(body, params);
     const P = path(name, sign);
+    if (flux && P.dim === 3) throw new Error(`The flux across a curve is for plane curves: ${nameLabel(name)} is a 3D curve. In 3D, flux goes through a surface (not in the tool yet)`);
     const [fu, fv, fw] = v.fs;
     const fn: Fn = (e) => {
       const env: Env = { x: 0, y: 0, z: 0, args: e.args };
@@ -953,7 +967,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       for (let k = 0; k < P.ws.length; k++) {
         const p = P.pts[k], r = P.vel[k];
         env.x = p[0]; env.y = p[1]; env.z = p[2];
-        const d = fu(env) * r[0] + fv(env) * r[1] + (v.dim === 3 ? fw(env) * r[2] : 0);
+        const d = flux ? fu(env) * r[1] - fv(env) * r[0] : fu(env) * r[0] + fv(env) * r[1] + (v.dim === 3 ? fw(env) * r[2] : 0);
         if (!Number.isFinite(d)) return NaN;
         s += P.ws[k] * d;
       }
