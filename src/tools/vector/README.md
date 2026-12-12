@@ -60,7 +60,8 @@ The sliders button in the column of view buttons at the plot's top right opens t
 beside it that stays open while the plot is used (the button or Esc closes it): the half-width of the view (2D, 10⁻⁴ to 10⁵, as far as zoom goes) or of the box (3D),
 the colour scale of |F| (picked from what is in view while **Zoom scales colour** is on; a value typed in fixes
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
-and its floor grid) and arrow length ∝ |F|. The sliders button over the list holds what is not about the graph:
+and its grid, which lies in the plane z = 0 like the complex plane in the complex grapher, or on the nearest
+face of the box when z = 0 is outside it) and arrow length ∝ |F|. The sliders button over the list holds what is not about the graph:
 the built-in constants.
 
 **Divergence and curl**: a line `∇·F` or `∇×F` (type the words div and curl: they turn into ∇· and ∇×; or

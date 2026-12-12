@@ -212,25 +212,34 @@ function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, num
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
   }, [ox, oy, oz]);
-  // The floor: an 8 × 8 grid, or (polar) circles a cell apart around the point under the z axis, and rays.
+  // The grid lies in the plane z = 0 (where the x and y axes cross), as the complex plane in the
+  // complex grapher; when z = 0 is out of the box, on its nearest face. An 8 × 8 grid, or (polar)
+  // circles a cell apart around the z axis, and rays.
   const floor = useMemo(() => {
     const p: number[] = [];
     const n = 8;
+    const gz = Math.max(-S, Math.min(S, oz));
     if (polar) {
       const pg = polarGrid({ u0: -S, u1: S, v0: -S, v1: S }, ox, oy, (2 * S) / n, (2 * S) / n);
       for (const seg of [pg.major, pg.minor]) {
-        for (let i = 0; i < seg.length; i += 4) p.push(seg[i], seg[i + 1], -S, seg[i + 2], seg[i + 3], -S);
+        for (let i = 0; i < seg.length; i += 4) p.push(seg[i], seg[i + 1], gz, seg[i + 2], seg[i + 3], gz);
       }
     } else {
-      for (let i = 0; i <= n; i++) {
-        const t = -S + (2 * S * i) / n;
-        p.push(t, -S, -S, t, S, -S, -S, t, -S, S, t, -S);
+      // Lines a cell apart through the axes (x = 0, y = 0), so the axes lie on grid lines.
+      const cell = (2 * S) / n;
+      for (let k = Math.ceil((-S - ox) / cell - 1e-9); ox + k * cell <= S + 1e-9; k++) {
+        const t = ox + k * cell;
+        p.push(t, -S, gz, t, S, gz);
+      }
+      for (let k = Math.ceil((-S - oy) / cell - 1e-9); oy + k * cell <= S + 1e-9; k++) {
+        const t = oy + k * cell;
+        p.push(-S, t, gz, S, t, gz);
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
-  }, [polar, ox, oy]);
+  }, [polar, ox, oy, oz]);
   useEffect(() => () => axes.dispose(), [axes]);
   useEffect(() => () => floor.dispose(), [floor]);
   return (
