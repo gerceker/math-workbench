@@ -23,6 +23,8 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //   partials     ∂/∂x (x²y), ∂f/∂x, ∂²f/∂x², ∂²f/∂x∂y, ∂ₓf: of a number, a number at each point; of a
 //                vector, a vector (∂F/∂x is a field), component by component. Up to the third order.
 //                At a point: ∂f/∂x(1, 2). Worked out numerically.
+//   circulation  ∮_C F · dr (also ∫_C, d\vec r, any field after it: ∮_C (−y, x) · dr): the line integral
+//                ∫ F(r(t)) · r′(t) dt along the curve C of the list over its t interval, a number.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -194,6 +196,7 @@ const CROSS = 'CrossMark';
 /** Whether a coefficient holds a vector (a name in vecs) or a ×: then it is not a plain number times
  *  î or a list, and the term is read as a product of vectors instead (a · î, a × (1, 0, 0)). */
 function hasVecPart(j: Json, vecs?: Set<string>): boolean {
+  if (head(j) === 'LineIntegral') return false; // a number
   const n = nameOf(j);
   if (n !== null) return n === CROSS || !!vecs?.has(n);
   return isArr(j) && j.slice(1).some((c) => hasVecPart(c, vecs));
@@ -272,6 +275,10 @@ function pdTarget(after: Json[]): { target: Json | null; at: Json[] | null } {
   }
   return { target: rest.length === 0 ? null : rest.length === 1 ? rest[0] : ['InvisibleOperator', ...rest], at };
 }
+
+/** Whether a line integral (or an integral not yet written as one) appears in j. */
+const hasLineInt = (j: Json): boolean =>
+  head(j) === 'LineIntegral' || head(j) === 'Integrate' || head(j) === 'CircularIntegrate' || (isArr(j) && j.slice(1).some(hasLineInt));
 
 /** Whether a partial derivative appears in j. */
 const hasPd = (j: Json): boolean => isPd(nameOf(j)) || (isArr(j) && j.slice(1).some(hasPd));
@@ -352,7 +359,8 @@ function listError(n: number) {
 /** What to say about things Compute Engine reads but this tool doesn't work out. */
 const UNSUPPORTED: Record<string, string> = {
   Sum: 'Sums (Σ) are not supported yet', Product: 'Products (Π) are not supported yet',
-  Integrate: 'Integrals are not supported yet', D: 'Derivatives are not supported here: write them out',
+  Integrate: 'Write a line integral as ∮_C F · dr or ∫_C F · dr, with a curve C of the list',
+  CircularIntegrate: 'Write a line integral as ∮_C F · dr, with a curve C of the list', D: 'Derivatives are not supported here: write them out',
   Derivative: 'Derivatives are not supported here: write them out', Prime: "Primes (f') are not supported here",
   PartialDerivative: 'Write a partial derivative as ∂/∂x (…), ∂f/∂x or ∂²f/∂x∂y',
   OverHat: 'î, ĵ, k̂ are vectors: write the field as u î + v ĵ, not inside (u, v)',
@@ -364,6 +372,12 @@ const UNSUPPORTED: Record<string, string> = {
 // top) and the axes below.
 const PD_FRAC = /\\frac\s*\{\s*\\partial\s*(?:\^\s*\{?\s*(\d)\s*\}?)?\s*((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)\s*\}\s*\{((?:\s*\\partial\s*(?:[xyz]|\{\s*[xyz]\s*\})\s*(?:\^\s*\{?\s*\d\s*\}?)?\s*(?:\\[,;:!]\s*)*)+)\}/g;
 const PD_BELOW = /\\partial\s*\{?\s*([xyz])\s*\}?\s*(?:\^\s*\{?\s*(\d)\s*\}?)?/g;
+
+// \int_{C} body \cdot d r: closed (\oint), the curve under it, the field, and the letter after d (r, \vec r,
+// \mathbf r, or another name).
+const LINE_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*d\s*(?:\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])|\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z])\s*\}|([a-zA-Z])(?![a-zA-Z]))/g;
+/** ∫_C f ds (by arc length): not yet. */
+const LINE_INT_S = 'LineIntS';
 
 function normalize(latex: string) {
   return openFences(latex)
@@ -400,6 +414,13 @@ function normalize(latex: string) {
     // (MathLive writes the bold one back as \bm{\imath}.)
     .replace(/\\(?:mathbf|boldsymbol|bm)\{\\([ij])math\}/g, '\\mathbf{$1}')
     .replace(/\\([ij])math(?![a-zA-Z])/g, '$1')
+    // ∮_C F · dr and ∫_C F · dr: the operator LineInt (LineOint) with the curve and the field in
+    // brackets, read as one node by lineIntegrals (Compute Engine can't read F · dr).
+    .replace(LINE_INT, (_, o: string, curve: string, body: string, ...ds: (string | undefined)[]) => {
+      const op = ds.slice(0, 4).find(Boolean) === 's' ? LINE_INT_S : o ? 'LineOint' : 'LineInt';
+      const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
+      return `\\operatorname{${op}}\\left(${c}\\right)\\left(${body.trim() || '\\placeholder{}'}\\right)`;
+    })
     .trim();
 }
 
@@ -410,7 +431,24 @@ function parse(latex: string): Json {
   const json = ce.parse(latex, { canonical: false }).json as Json;
   const err = findError(json);
   if (err) throw new Error(err);
-  return json;
+  return lineIntegrals(json);
+}
+
+/** LineInt (C) (F), side by side in a product, as one node ["LineIntegral", closed, C, F]. */
+function lineIntegrals(j: Json): Json {
+  if (!isArr(j)) return j;
+  const kids = j.map((c, k) => (k === 0 ? c : lineIntegrals(c)));
+  if (kids[0] !== 'InvisibleOperator') return kids;
+  const out: Json[] = ['InvisibleOperator'];
+  for (let k = 1; k < kids.length; k++) {
+    const n = nameOf(kids[k]);
+    if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S) {
+      if (n === LINE_INT_S) throw new Error('∫ f ds, along the arc length, comes later: for the circulation write ∮_C F · dr');
+      out.push(['LineIntegral', n === 'LineOint', kids[k + 1], kids[k + 2]]);
+      k += 2;
+    } else out.push(kids[k]);
+  }
+  return out.length === 2 ? out[1] : out;
 }
 function findError(j: Json): string | null {
   if (!isArr(j)) return null;
@@ -487,7 +525,8 @@ const readable = (e: unknown) =>
   e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || !(e instanceof Error)
     ? "This line can't be read" : e.message;
 
-export function compileProgram(latexes: string[], off: readonly string[] = []): LineResult[] {
+/** tRanges[i]: the t interval of line i (its own, or the default), for line integrals along its curve. */
+export function compileProgram(latexes: string[], off: readonly string[] = [], tRanges: ({ tMin: number; tMax: number } | undefined)[] = []): LineResult[] {
   constantsOff = new Set(off);
   type Line = { index: number; latex: string; empty?: boolean; error?: string; def?: Def };
   const lines: Line[] = latexes.map((l, index) => ({ index, latex: normalize(l) }));
@@ -698,6 +737,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       // \arctan(y, x): the angle of (x, y), as atan2.
       case 'Arctan': if (args.length === 2) { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); } break;
       case 'Equal': throw new Error('Only one = in a line');
+      case 'LineIntegral': return lineIntegral(args[0] === true, args[1], args[2], params);
     }
     if (UNARY[h] && args.length === 1) { const a = sub(0), f = UNARY[h]; return (e) => f(a(e)); }
     throw new Error(UNSUPPORTED[h] ?? `This tool can't work out ${h} yet`);
@@ -854,6 +894,70 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     if (v.dim === 2) return { dim: 3, fs: [ZERO, ZERO, zc] };
     const sy = partial(s, 'y'), wz = partial(w, 'z'), uz = partial(u, 'z'), sx = partial(s, 'x');
     return { dim: 3, fs: [(e) => sy(e) - wz(e), (e) => uz(e) - sx(e), zc] };
+  }
+
+  /** A curve of the list by name (an unnamed one by the name it is shown with, C, C₁, …), with its
+   *  points and velocities at the Gauss nodes of its t interval, worked out once. */
+  const pathCache = new Map<string, { pts: number[][]; vel: number[][]; ws: number[] } | 'visiting'>();
+  function path(name: string, sign: string) {
+    const hit = pathCache.get(name);
+    const shown = nameLabel(name);
+    if (hit === 'visiting') throw new Error(`${sign}_${shown} is used in the curve ${shown} itself`);
+    if (hit) return hit;
+    const L = curveByName.get(name);
+    if (!L) {
+      if (vecLines.has(name)) throw new Error(`${sign}_${shown}: ${shown} is a field; under ${sign} goes a curve, like C = (cos t, sin t)`);
+      if (vars.has(name) || funcs.has(name)) throw new Error(`${sign}_${shown}: ${shown} is not a curve; write one, ${shown}(t) = (cos t, sin t)`);
+      throw new Error(`${sign}_${shown}: no curve is called ${shown}. Curves without a name are C, C₁, C₂, … in order`);
+    }
+    pathCache.set(name, 'visiting');
+    try {
+      const { fn } = curve(L.def!.expr, curveParam.get(L)!);
+      const range = tRanges[L.index] ?? { tMin: 0, tMax: 2 * Math.PI };
+      const { ts, ws } = gaussNodes(range.tMin, range.tMax, LINE_PANELS);
+      const o: [number, number, number] = [0, 0, 0];
+      const at = (t: number) => { if (!fn(t, o)) throw new Error(`${shown} is not defined at t = ${+t.toPrecision(4)}`); return [o[0], o[1], o[2]]; };
+      // r′(t) by a 4-point central difference (the curve is evaluated directly, so truncation is what matters).
+      const vel = ts.map((t) => {
+        const h = 2e-4 * Math.max(1, Math.abs(t));
+        const [a, b, c, d] = [-2, -1, 1, 2].map((k) => at(t + k * h));
+        return [0, 1, 2].map((q) => (a[q] - d[q] + 8 * (c[q] - b[q])) / (12 * h));
+      });
+      const out = { pts: ts.map(at), vel, ws };
+      pathCache.set(name, out);
+      return out;
+    } catch (e) { pathCache.delete(name); throw e; }
+  }
+  /** ∮_C F · dr: Σ w_k F(r(t_k)) · r′(t_k). Worked out once unless F uses parameters of a function. */
+  function lineIntegral(closed: boolean, curveJ: Json, bodyJ: Json, params: string[]): Fn {
+    const sign = closed ? '∮' : '∫';
+    const cs = delimited(curveJ as Json[]);
+    const name = cs.length === 1 ? nameOf(cs[0]) : null;
+    if (!name) throw new Error(`Under ${sign} goes the name of a curve of the list: ${sign}_C F · dr`);
+    const items = delimited(bodyJ as Json[]);
+    const body: Json = items.length === 1 ? items[0] : bodyJ;
+    if (items.length === 0 || (items.length === 1 && head(items[0]) === 'Error')) throw new Error(`Write the field: ${sign}_C F · dr`);
+    if (!isVec(body, vecNames(), funcs)) throw new Error(`${sign}_C … · dr takes a vector field: ${sign}_C F · dr or ${sign}_C (−y, x) · dr`);
+    const v = vec(body, params);
+    const P = path(name, sign);
+    const [fu, fv, fw] = v.fs;
+    const fn: Fn = (e) => {
+      const env: Env = { x: 0, y: 0, z: 0, args: e.args };
+      let s = 0;
+      for (let k = 0; k < P.ws.length; k++) {
+        const p = P.pts[k], r = P.vel[k];
+        env.x = p[0]; env.y = p[1]; env.z = p[2];
+        const d = fu(env) * r[0] + fv(env) * r[1] + (v.dim === 3 ? fw(env) * r[2] : 0);
+        if (!Number.isFinite(d)) return NaN;
+        s += P.ws[k] * d;
+      }
+      return s;
+    };
+    if (params.length) return fn;
+    const value = fn({ x: 0, y: 0, z: 0, args: [] });
+    if (!Number.isFinite(value)) throw new Error(`The field is not defined (or blows up) somewhere on ${nameLabel(name)}: ${sign} has no value`);
+    const tidy = Math.abs(value) < 1e-10 ? 0 : value;
+    return () => tidy;
   }
 
   /** ∂ⁿf/∂(axes) by nested central differences, the step growing with the order so that rounding
@@ -1027,6 +1131,12 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (!taken.has(n)) { taken.add(n); autoName.set(L, n); return n; }
     }
   };
+  // Curves by the names they are shown with (for ∮_C), unnamed ones named in order first.
+  const curveByName = new Map<string, Line>();
+  for (const L of lines) {
+    if (!curveParam.has(L) || !L.def) continue;
+    curveByName.set(L.def.kind === 'expr' ? nextName('C', L) : L.def.name, L);
+  }
   const build = (L: Line): LineResult => {
     const d = L.def!;
     const param = curveParam.get(L);
@@ -1096,7 +1206,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (mentions(d.expr, 't') && !tDefined) throw new Error('Write a curve as a list in t: (x(t), y(t), z(t)) or x(t) î + y(t) ĵ + z(t) k̂');
       // A number worked out from the list (a · b, |a × b|): its value.
       let f: Fn | null = null;
-      try { f = node(d.expr, []); } catch (e) { if (e instanceof UndefinedName) throw e; }
+      try { f = node(d.expr, []); } catch (e) { if (e instanceof UndefinedName || hasLineInt(d.expr)) throw e; }
       if (f && !varies(f)) {
         const value = f({ x: 0, y: 0, z: 0, args: [] });
         if (Number.isFinite(value)) return { kind: 'value', name: '', value, slider: false };
@@ -1193,6 +1303,22 @@ export function divCurl(fn: FieldFn, dim: 2 | 3, x: number, y: number, z: number
   const div = dx[0] + dy[1] + (dim === 3 ? dz[2] : 0);
   const curl: [number, number, number] = [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]];
   return { div, curl };
+}
+
+// Line integrals by composite 5-point Gauss–Legendre quadrature, as the complex grapher's contour
+// integrals: exact for polynomials of degree 9 on each panel, so smooth integrands converge fast.
+const GL_X = [-0.906179845938664, -0.5384693101056831, 0, 0.5384693101056831, 0.906179845938664];
+const GL_W = [0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891];
+const LINE_PANELS = 120; // 600 nodes along a curve
+/** Nodes and weights on [a, b] with `panels` equal panels. */
+function gaussNodes(a: number, b: number, panels: number) {
+  const ts: number[] = [], ws: number[] = [];
+  const h = (b - a) / panels;
+  for (let p = 0; p < panels; p++) {
+    const mid = a + (p + 0.5) * h;
+    for (let k = 0; k < 5; k++) { ts.push(mid + (GL_X[k] * h) / 2); ws.push((GL_W[k] * h) / 2); }
+  }
+  return { ts, ws };
 }
 
 /** The rounding of a value, relative to its size (a few times the machine epsilon). */

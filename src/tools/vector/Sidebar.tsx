@@ -33,9 +33,17 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
   curl: '\\nabla\\times',
   // ∂ is typed del and taken from the suggestion, as Greek letters are (SUGGEST), not spelled out.
   partial: null,
+  // ∫ and ∮ come from the suggestion too: typed at once, the i of int would already be î.
+  int: null,
+  oint: null,
+  vec: null,
 };
-/** Words offered in the bubble like Greek letters: del → ∂ (Enter takes it). */
-const SUGGEST = { del: { latex: '\\partial', glyph: '∂' } };
+/** Words offered in the bubble like Greek letters: del → ∂, int → ∫, oint → ∮ (Enter takes it). */
+const SUGGEST = {
+  del: { latex: '\\partial', glyph: '∂' },
+  int: { latex: '\\int_{#?}', glyph: '∫' },
+  oint: { latex: '\\oint_{#?}', glyph: '∮' },
+};
 
 /** The expression list: one field, value or function per line. */
 export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
@@ -98,6 +106,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
           <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow, or a point; drag its tip in 2D) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>a · b</code> dot product (type <code>*</code>) · <code>a × b</code> cross product (type <code>cross</code>) · <code>r = a + t b</code> a line</dd>
           <dt>Partials</dt><dd><code>∂f/∂x</code> (type <code>del</code>, Enter takes ∂, then <code>/</code>) · <code>∂/∂x (x²y)</code> · <code>∂²f/∂x∂y</code> · of a field <code>G = ∂F/∂x</code> a field · <code>F = (∂f/∂x, ∂f/∂y)</code> a gradient · <code>∂f/∂x(1, 2)</code> at a point</dd>
+          <dt>Circulation</dt><dd><code>∮_C F · dr</code> (type <code>oint</code>, Enter, the curve's name, → , then <code>F·dr</code>) · <code>∫_C F · dr</code> (<code>int</code>) · along a curve C of the list, over its t interval</dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
           <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, Γ, erf, erfc, x!, γ, atan2, max, min</code> (all under <strong>ƒ Functions</strong>)</dd>
         </dl>

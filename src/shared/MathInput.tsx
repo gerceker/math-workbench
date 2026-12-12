@@ -110,16 +110,24 @@ function caretFor(mf: MathfieldElement, key: (latex: string) => string, at: numb
 function greekBefore(mf: MathfieldElement, words: Set<string>) {
   if (!mf.selectionIsCollapsed) return null;
   const end = mf.position;
-  const depth = mf.getElementInfo(end)?.depth;
+  const depth = mf.getElementInfo(end)?.depth ?? 0;
   let letters = '';
-  for (let k = end; k > 0 && letters.length < 12; k--) {
+  const starts: number[] = []; // where each letter's atom starts (the caret position before it)
+  for (let k = end; k > 0 && letters.length < 12;) {
     const info = mf.getElementInfo(k);
-    if (!info || info.depth !== depth || !/^[A-Za-z]$/.test(info.latex ?? '')) break;
-    letters = info.latex + letters;
+    // A unit vector of the vector tool (\ui: the i of int typed after =) counts as its letter.
+    const ch = info?.latex?.replace(/^\\u([ijk])$/, '$1') ?? '';
+    if (!info || info.depth !== depth || !/^[A-Za-z]$/.test(ch)) break;
+    // A macro (\ui) holds caret positions of its own, deeper: its atom starts before them.
+    let s = k - 1;
+    while (s > 0 && (mf.getElementInfo(s)?.depth ?? depth) > depth) s--;
+    letters = ch + letters;
+    starts.unshift(s);
+    k = s;
   }
   for (let s = 0; s < letters.length; s++) {
     const word = letters.slice(s);
-    if (words.has(word)) return { word, start: end - word.length, end };
+    if (words.has(word)) return { word, start: starts[s], end };
   }
   return null;
 }
@@ -177,7 +185,8 @@ export function MathInput(props: Props) {
     setSuggestion(null);
     mf.selection = { ranges: [[sug.start, sug.end]], direction: 'forward' };
     const latex = cb.current.suggest?.[sug.word]?.latex ?? `\\${sug.word}`;
-    mf.insert(latex, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
+    // With a slot to fill (\int_{#?}: the curve), the caret goes into it.
+    mf.insert(latex, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: latex.includes('#?') ? 'placeholder' : 'after' });
     cb.current.onChange(mf.value);
   };
   const acceptRef = useRef(accept);

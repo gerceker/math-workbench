@@ -25,6 +25,8 @@ export const CATALOG: CatalogGroup[] = [
       item('\\nabla\\times\\square', '\\nabla\\times #0', 'curl ∇×F: in 2D ∂v/∂x − ∂u/∂y as a heat map, in 3D a new field (type curl)'),
       item('\\left(\\nabla\\cdot\\square\\right)\\left(\\square\\right)', '\\left(\\nabla\\cdot #0\\right)\\left(#?\\right)', 'divergence at a point, (∇·F)(1, 2)'),
       item('\\left(\\nabla\\times\\square\\right)\\left(\\square\\right)', '\\left(\\nabla\\times #0\\right)\\left(#?\\right)', 'curl at a point, (∇×F)(1, 2)'),
+      item('\\oint_C\\square\\cdot d\\vec{r}', '\\oint_{#0}#?\\cdot d\\vec{r}', 'circulation ∮_C F · dr around a curve C of the list (type oint, then Enter)'),
+      item('\\int_C\\square\\cdot d\\vec{r}', '\\int_{#0}#?\\cdot d\\vec{r}', 'line integral ∫_C F · dr along a curve C of the list, over its t interval (type int, then Enter)'),
       item('\\frac{\\partial\\square}{\\partial x}', '\\frac{\\partial #0}{\\partial #?}', 'partial derivative ∂f/∂x of a name: a number at each point, or of a field ∂F/∂x a new field (type del, then Enter)'),
       item('\\frac{\\partial}{\\partial x}\\square', '\\frac{\\partial}{\\partial #0}\\left(#?\\right)', 'partial derivative of what follows, ∂/∂x (x²y), ∂/∂y (u, v)'),
       item('\\frac{\\partial^2\\square}{\\partial x\\partial y}', '\\frac{\\partial^2 #0}{\\partial #?\\partial #?}', 'second partial derivative, ∂²f/∂x², ∂²f/∂x∂y (up to the third order)'),

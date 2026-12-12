@@ -39,7 +39,12 @@ export default function App() {
   // Compile only when the text of the lines changes (not on focus or hide).
   const key = rows.map((r) => r.latex).join('\u0000');
   const constantsOff = useStore((s) => s.settings.constantsOff);
-  const results: LineResult[] = useMemo(() => compileProgram(key.split('\u0000'), constantsOff), [key, constantsOff]);
+  // Each curve's t interval, for line integrals along it.
+  const rangeKey = rows.map((r) => `${r.tMin ?? defTMin},${r.tMax ?? defTMax}`).join(';');
+  const results: LineResult[] = useMemo(() => {
+    const tRanges = rangeKey.split(';').map((s) => { const [a, b] = s.split(',').map(Number); return { tMin: a, tMax: b }; });
+    return compileProgram(key.split('\u0000'), constantsOff, tRanges);
+  }, [key, constantsOff, rangeKey]);
 
   // Names that hold vectors are written bold with an arrow (and others plain) in every line, the one
   // being typed in too (its caret stays put: see caretKey in the Sidebar).

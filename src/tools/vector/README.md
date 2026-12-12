@@ -86,6 +86,19 @@ component by component, so `G = ∂F/∂x` is a new field. A function of the coo
 for a field). They are nested central differences, the step growing with the order so rounding stays small;
 what is below the rounding of the differences comes out as exactly 0, so `∂²x/∂x²` is 0.
 
+**Circulation** (line integrals of a field along a curve, 2D or 3D): `∮_C F · dr` with the name of a curve of the
+list under ∮ (C, C₁, … for unnamed ones, or its own name, `r`), any vector after it (`∮_C (−y, x) · dr`), and
+`dr`, `d\vec r` or `d\mathbf r` at the end. Type `oint` (∮) or `int` (∫): the symbol is offered beside the letters as Greek
+letters are, Enter takes it and leaves the caret in the slot under it for the curve's name; or pick it from the
+Functions panel. `∫_C` reads the same; ∮ only says the curve is closed. The value is
+∫ F(r(t)) · r′(t) dt over the curve's own interval of t (its card's `a ≤ t ≤ b`), so it follows the curve's
+direction (the arrowhead on it): `∮_C (−y, x) · dr` around the unit circle is 2π, and 0 for a gradient field such as
+`(x, y)`. A line holds it as a number (`= 6.28319`), or names it, `W = ∫_C F · dr`, to use in other lines. It is
+worked out by 5-point Gauss–Legendre quadrature on 120 panels (600 points, as the complex grapher's contour
+integrals), with r′(t) by a 4-point central difference: about 10 correct digits for smooth fields and curves.
+A field that blows up on the curve gives an error; one with a singularity the nodes happen to miss can still come
+out finite, so watch for poles on the curve. Flux integrals (∮ F · n ds) come later.
+
 A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
 divergence or curl of a constant vector is a number or vector, `∇·F(2, 3) = 0`.
 
