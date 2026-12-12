@@ -721,7 +721,14 @@ function Surface({ plot, settings, mode, box, onProbe }: {
   return (
     <group>
       <mesh geometry={geo} userData={{ surface: true }} onPointerMove={onMove} onPointerOut={() => onProbe(null)}>
-        <meshPhongMaterial vertexColors side={THREE.DoubleSide} shininess={40} specular="#2a2a2a" clippingPlanes={clip} />
+        {/* See-through: half opaque, and not hiding what is drawn after it (depthWrite off), so the
+            far side of the surface, other surfaces and the grid show through. Keyed: a material
+            can't switch to transparent in place. */}
+        <meshPhongMaterial
+          key={settings.seeThrough ? 'see-through' : 'opaque'}
+          vertexColors side={THREE.DoubleSide} shininess={40} specular="#2a2a2a" clippingPlanes={clip}
+          transparent={settings.seeThrough} opacity={settings.seeThrough ? 0.5 : 1} depthWrite={!settings.seeThrough}
+        />
       </mesh>
     </group>
   );

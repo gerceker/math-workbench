@@ -56,6 +56,7 @@ export function SettingsPanel() {
       )}
       <div className="toggles">
         {(kind === 'surface' || domain) && <Toggle label="|w| contour bands" on={s.contours} onChange={(v) => set({ contours: v })} />}
+        {kind === 'surface' && <Toggle label="See-through surfaces" on={s.seeThrough} onChange={(v) => set({ seeThrough: v })} />}
         {!domain && <Toggle label="Grid & frame" on={s.grid} onChange={(v) => set({ grid: v })} />}
         {vector
           // Off: the colour scale stays where it is now.

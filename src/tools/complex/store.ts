@@ -44,6 +44,8 @@ export type Settings = {
   polar: boolean;
   /** 3D modes: orthographic (0) to perspective (1), see shared/plot3d/Projection.tsx. */
   perspective: number;
+  /** 3D surfaces drawn half transparent (what is behind them shows through); off: opaque. */
+  seeThrough: boolean;
   /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
   constantsOff: string[];
 };
@@ -100,7 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true, colorAuto: true,
   arrowDensity: 24, arrowScale: false, polya: false, vectorStyle: 'arrows', centerX: 0, centerY: 0,
   tMin: 0, tMax: 2 * Math.PI, paramOrder: 'txy', curveShadow: true, curveShadowX: true, curveShadowY: true,
-  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false, perspective: PERSPECTIVE_DEFAULT,
+  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false, perspective: PERSPECTIVE_DEFAULT, seeThrough: false,
 };
 
 export const useStore = create<State>()(
