@@ -20,6 +20,9 @@ import { EULER_GAMMA, erf, erfc, gamma } from './special';
 //                divergence (a number at each point: a heat map) and the curl (in 2D the number
 //                ∂v/∂x − ∂u/∂y, a heat map; in 3D a new field). Worked out numerically.
 //                At a point: div(F)(1, 2), curl(F)(1, 2, 0), its value there.
+//   partials     ∂/∂x (x²y), ∂f/∂x, ∂²f/∂x², ∂²f/∂x∂y, ∂ₓf: of a number, a number at each point; of a
+//                vector, a vector (∂F/∂x is a field), component by component. Up to the third order.
+//                At a point: ∂f/∂x(1, 2). Worked out numerically.
 //   a curve      (x(t), y(t), z(t))   r = (…)   r(t) = (…)   x(t) i + y(t) j + z(t) k   (or 2D)
 //                a list in t: named, or C, C_1, C_2, … in order; r(s) = … uses s instead of t
 // The components of a field may use x, y, z, the names defined by other lines, and the usual
@@ -116,6 +119,20 @@ function delimited(d: Json[]): Json[] {
 }
 
 const CALC = new Set(['div', 'curl']);
+
+type Axis = 'x' | 'y' | 'z';
+// A partial derivative is rewritten (normalize) to an operator named Pd and its axes, Pdx, Pdxy,
+// which then applies to what follows it, as d/dx does: ∂/∂x x²y, 2 ∂f/∂x + y.
+const PD_ORDER = 'Pdorder'; // the orders on top and below don't match: ∂²f/∂x
+const isPd = (n: string | null): n is string => !!n && (n === PD_ORDER || /^Pd[xyz]+$/.test(n));
+const pdAxes = (n: string) => [...n.slice(2)] as Axis[];
+/** How a partial derivative is shown in a message: ∂/∂x, ∂²/∂x∂y. */
+function pdShown(axes: Axis[]) {
+  const sup = ['', '', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+  const runs: { a: Axis; k: number }[] = [];
+  for (const a of axes) { const last = runs[runs.length - 1]; if (last?.a === a) last.k++; else runs.push({ a, k: 1 }); }
+  return `∂${sup[axes.length] ?? ''}/${runs.map(({ a, k }) => `∂${a}${sup[k] ?? ''}`).join('')}`;
+}
 /** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of; with
  *  a point after it, div(F)(1, 2), also that point's coordinates. */
 function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json; at?: Json[] } | null {
@@ -220,7 +237,7 @@ function unitSum(j: Json, vecs?: Set<string>): Json[] | null {
 
 /** The components of a field written as (u, v), (u, v, w) or with i, j, k; null if it is not a field. */
 /** Whether a name in front of a bracket calls a function, g(x, y), rather than multiplying it. */
-const isCall = (n: string | null, funcs?: { has(n: string): boolean }) => !!n && (!!funcs?.has(n) || !!WORD[n] || !!UNARY[n]);
+const isCall = (n: string | null, funcs?: { has(n: string): boolean }) => !!n && (!!funcs?.has(n) || !!WORD[n] || !!UNARY[n] || isPd(n));
 
 function components(j: Json, vecs?: Set<string>, funcs?: { has(n: string): boolean }): Json[] | null {
   if (calcOf(j)) return null;
@@ -233,6 +250,7 @@ function components(j: Json, vecs?: Set<string>, funcs?: { has(n: string): boole
   // (With · it is a product like any other: a · (1, 0) may be a dot product.)
   if (head(j) === 'InvisibleOperator' && isArr(j)) {
     const factors = j.slice(1).filter((f) => head(f) !== 'HorizontalSpacing');
+    if (factors.some((f) => isPd(nameOf(f)))) return null; // ∂/∂x (u, v): a derivative, worked out in vec
     const lists = factors.map((f) => (head(f) === 'Delimiter' && isArr(f) ? delimited(f) : null));
     const at = lists.findIndex((l) => l !== null && (l.length === 2 || l.length === 3));
     if (at >= 0 && at === factors.length - 1 && lists.filter((l) => l && l.length > 1).length === 1 && !(at > 0 && isCall(nameOf(factors[at - 1]), funcs))) {
@@ -242,6 +260,21 @@ function components(j: Json, vecs?: Set<string>, funcs?: { has(n: string): boole
   }
   return unitSum(j, vecs);
 }
+
+/** What a partial derivative takes, from the factors after it: what it differentiates, and the point
+ *  it is taken at if one is written after that, ∂f/∂x(1, 2). */
+function pdTarget(after: Json[]): { target: Json | null; at: Json[] | null } {
+  let rest = after.filter((f) => head(f) !== 'HorizontalSpacing');
+  let at: Json[] | null = null;
+  if (rest.length === 2 && head(rest[0]) === 'Delimiter' && head(rest[1]) === 'Delimiter' && delimited(rest[0] as Json[]).length === 1) {
+    const items = delimited(rest[1] as Json[]);
+    if (items.length === 2 || items.length === 3) { at = items; rest = [rest[0]]; }
+  }
+  return { target: rest.length === 0 ? null : rest.length === 1 ? rest[0] : ['InvisibleOperator', ...rest], at };
+}
+
+/** Whether a partial derivative appears in j. */
+const hasPd = (j: Json): boolean => isPd(nameOf(j)) || (isArr(j) && j.slice(1).some(hasPd));
 
 /** Whether the name s appears in j (t in a curve, …). */
 function mentions(j: Json, s: string): boolean {
@@ -283,7 +316,13 @@ function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean
     case 'Divide': return isVec(args[0], vecs, funcs);
     case 'Delimiter': { const items = delimited(j); return items.length === 1 && isVec(items[0], vecs, funcs); }
     case 'Multiply': return productIsVec(args, vecs, funcs);
-    case 'InvisibleOperator':
+    case 'InvisibleOperator': {
+      // a ∂/∂x b: a vector if one of a and what ∂/∂x takes is (not the point it is taken at).
+      const pk = args.findIndex((a) => isPd(nameOf(a)));
+      if (pk >= 0) {
+        const { target } = pdTarget(args.slice(pk + 1));
+        return args.slice(0, pk).some((a) => isVec(a, vecs, funcs)) !== (target !== null && isVec(target, vecs, funcs));
+      }
       // a(…) with a a vector is a·(…); g(…) of a function is a number.
       return args.some((a, k) => {
         const name = nameOf(a);
@@ -291,6 +330,7 @@ function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean
         if (head(a) === 'Delimiter' && k > 0 && nameOf(args[k - 1]) !== null && funcs.has(nameOf(args[k - 1])!)) return false;
         return isVec(a, vecs, funcs);
       });
+    }
   }
   return false;
 }
@@ -314,10 +354,16 @@ const UNSUPPORTED: Record<string, string> = {
   Sum: 'Sums (Σ) are not supported yet', Product: 'Products (Π) are not supported yet',
   Integrate: 'Integrals are not supported yet', D: 'Derivatives are not supported here: write them out',
   Derivative: 'Derivatives are not supported here: write them out', Prime: "Primes (f') are not supported here",
+  PartialDerivative: 'Write a partial derivative as ∂/∂x (…), ∂f/∂x or ∂²f/∂x∂y',
   OverHat: 'î, ĵ, k̂ are vectors: write the field as u î + v ĵ, not inside (u, v)',
   OverBar: 'Bars (x̄) are not supported', Matrix: 'Write the field as (u, v), not as a matrix',
   Binomial: 'Binomials are not supported yet', Limit: 'Limits are not supported',
 };
+
+// \frac{\partial^n body}{\partial x \partial y^2 …}: the order, what is differentiated (if written on
+// top) and the axes below.
+const PD_FRAC = /\\frac\s*\{\s*\\partial\s*(?:\^\s*\{?\s*(\d)\s*\}?)?\s*((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?)\s*\}\s*\{((?:\s*\\partial\s*(?:[xyz]|\{\s*[xyz]\s*\})\s*(?:\^\s*\{?\s*\d\s*\}?)?\s*(?:\\[,;:!]\s*)*)+)\}/g;
+const PD_BELOW = /\\partial\s*\{?\s*([xyz])\s*\}?\s*(?:\^\s*\{?\s*(\d)\s*\}?)?/g;
 
 function normalize(latex: string) {
   return openFences(latex)
@@ -330,6 +376,13 @@ function normalize(latex: string) {
     // as the subscript (a_{1 = (1, 1)}).
     .replace(/_\s*([a-zA-Z0-9]|\\[a-zA-Z]+)/g, '_{$1}')
     .replace(/\\differentialD\s*/g, 'd')
+    // Partial derivatives, ∂/∂x, ∂f/∂x, ∂²f/∂x∂y and ∂ₓ: the operator Pd and its axes (see isPd).
+    .replace(PD_FRAC, (_, order: string | undefined, body: string, below: string) => {
+      const axes = [...below.matchAll(PD_BELOW)].flatMap(([, a, k]) => Array<string>(Number(k ?? 1)).fill(a));
+      const op = `\\operatorname{${Number(order ?? 1) === axes.length ? `Pd${axes.join('')}` : PD_ORDER}}`;
+      return body.trim() ? `${op}\\left(${body.trim()}\\right)` : `${op} `;
+    })
+    .replace(/\\partial\s*_\{\s*([xyz]+)\s*\}/g, '\\operatorname{Pd$1} ')
     // ∇·F and ∇×F: div and curl. And div, curl typed as letters (d î v: the i was taken for î).
     .replace(/\\nabla\s*(?:\\cdot|\\bullet|\\circ)\s*/g, '\\operatorname{div}')
     .replace(/\\nabla\s*\\times\s*/g, '\\operatorname{curl}')
@@ -575,6 +628,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (n === CROSS) throw new Error('× goes between two vectors: a × b');
       if (CALC.has(n)) throw new Error(`${n} takes a field: ${n}(F)`);
+      if (isPd(n)) pdApply(n, [], params); // says what is missing
       if (/Infinity$/.test(n)) throw new Error('∞ is not a number a field can take: write a large number instead');
       if (n.startsWith("'")) throw new Error("Text can't be part of a field");
       if (assumed.has(n)) return () => 1;
@@ -655,6 +709,14 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     for (let k = 0; k < items.length; k++) {
       const it = items[k];
       if (head(it) === 'HorizontalSpacing') continue;
+      // ∂/∂x: the partial derivative of all that follows it.
+      const pd = nameOf(it);
+      if (isPd(pd)) {
+        const r = pdApply(pd, items.slice(k + 1), params);
+        if ('v' in r) throw new Error('This is a vector, where a number is needed: |…| is its length');
+        fs.push(r.s);
+        break;
+      }
       const next = items[k + 1];
       const n = nameOf(it) ?? (head(it) === 'Operator' || head(it) === 'OperatorName' ? nameOf((it as Json[])[1]) : null);
       if (n && head(next) === 'Delimiter') {
@@ -723,6 +785,17 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
       case 'InvisibleOperator': {
         // One vector factor times numbers: 2a, x F, \frac{1}{r} a.
         const factors = args.filter((f) => head(f) !== 'HorizontalSpacing');
+        // ∂F/∂x, 2 ∂/∂x (x², y): the partial derivative of what follows, times what is before it.
+        const pk = factors.findIndex((f) => isPd(nameOf(f)));
+        if (pk >= 0) {
+          const r = pdApply(nameOf(factors[pk])!, factors.slice(pk + 1), params);
+          if ('s' in r) throw new Error('This is a number at each point, where a vector is needed');
+          const before = factors.slice(0, pk);
+          if (!before.length) return r.v;
+          if (before.some((f) => isVec(f, vecNames(), funcs))) throw new Error('Between two vectors write a · b (dot product) or a × b (cross product)');
+          const c = node(before.length === 1 ? before[0] : [h, ...before], params);
+          return { dim: r.v.dim, fs: map3((q) => { const a = r.v.fs[q]; return (e) => c(e) * a(e); }) };
+        }
         const called = fieldCall(factors, params);
         if (called) return called;
         const at = factors.map((f) => isVec(f, vecNames(), funcs));
@@ -781,6 +854,67 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
     if (v.dim === 2) return { dim: 3, fs: [ZERO, ZERO, zc] };
     const sy = partial(s, 'y'), wz = partial(w, 'z'), uz = partial(u, 'z'), sx = partial(s, 'x');
     return { dim: 3, fs: [(e) => sy(e) - wz(e), (e) => uz(e) - sx(e), zc] };
+  }
+
+  /** ∂ⁿf/∂(axes) by nested central differences, the step growing with the order so that rounding
+   *  stays small next to it. What is below the rounding noise of the differences is 0 (so ∂²x/∂x²
+   *  is 0, not specks of 10⁻⁹). An axis that is a parameter here (g(x, y) = ∂/∂x …) is that argument. */
+  function pdFn(f: Fn, axes: Axis[], params: string[]): Fn {
+    const n = axes.length;
+    const base = n === 1 ? 1e-5 : n === 2 ? 1e-4 : 1e-3;
+    const idx = axes.map((a) => params.indexOf(a));
+    const ownArgs = idx.some((i) => i >= 0);
+    const env: Env = { x: 0, y: 0, z: 0, args: [] };
+    const h = axes.map(() => 0);
+    let big = 0;
+    const get = (k: number) => (idx[k] >= 0 ? env.args[idx[k]] : env[axes[k]]);
+    const set = (k: number, v: number) => { if (idx[k] >= 0) env.args[idx[k]] = v; else env[axes[k]] = v; };
+    const rec = (k: number): number => {
+      if (k === n) { const v = f(env); if (Math.abs(v) > big) big = Math.abs(v); return v; }
+      const c = get(k);
+      set(k, c + h[k]); const p = rec(k + 1);
+      set(k, c - h[k]); const q = rec(k + 1);
+      set(k, c);
+      return (p - q) / (2 * h[k]);
+    };
+    return (e) => {
+      env.x = e.x; env.y = e.y; env.z = e.z; env.args = ownArgs ? e.args.slice() : e.args;
+      let den = 1;
+      for (let k = 0; k < n; k++) { h[k] = base * Math.max(1, Math.abs(get(k))); den *= 2 * h[k]; }
+      big = 0;
+      const d = rec(0);
+      return Math.abs(d) < (ROUNDING * 2 ** n * big) / den ? 0 : d;
+    };
+  }
+  /** A partial derivative (the operator Pd…, see isPd) of the factors after it: a number, or a vector
+   *  component by component. A function of the coordinates is taken at them (∂g/∂x: of g(x, y)); a
+   *  point after it, ∂f/∂x(1, 2), gives the value there. */
+  function pdApply(op: string, after: Json[], params: string[]): { s: Fn } | { v: Vec } {
+    if (op === PD_ORDER) throw new Error('The orders don’t match: ∂²f/∂x∂y has 2 on top and 2 below');
+    const axes = pdAxes(op), shown = pdShown(axes);
+    if (axes.length > 3) throw new Error('Partial derivatives go up to the third order');
+    const split = pdTarget(after);
+    if (split.target === null) throw new Error(`${shown} needs what it differentiates after it: ${shown} (x²y), or ∂f/∂x`);
+    let target = split.target;
+    const at = split.at; // ∂f/∂x(1, 2): at that point
+    const bare = head(target) === 'Delimiter' && delimited(target as Json[]).length === 1 ? delimited(target as Json[])[0] : target;
+    const fname = nameOf(bare);
+    if (fname && funcs.has(fname) && !params.includes(fname)) {
+      const ps = (funcs.get(fname)!.def as Extract<Def, { kind: 'func' }>).params;
+      if (!ps.every((q) => AXES.has(q))) throw new Error(`${fname} is a function of ${ps.join(', ')}: write ${shown} ${fname}(x, y)`);
+      target = ['InvisibleOperator', fname, ['Delimiter', ps.length === 1 ? ps[0] : ['Sequence', ...ps]]];
+    }
+    const atFs = at?.map((a) => node(a, params));
+    const there = (d: Fn): Fn => {
+      if (!atFs) return d;
+      const inner: Env = { x: 0, y: 0, z: 0, args: [] };
+      return (e) => { inner.x = atFs[0](e); inner.y = atFs[1](e); inner.z = atFs[2] ? atFs[2](e) : 0; inner.args = e.args; return d(inner); };
+    };
+    if (isVec(target, vecNames(), funcs)) {
+      const v = vec(target, params);
+      return { v: { dim: v.dim, fs: v.fs.map((f) => there(pdFn(f, axes, params))) as Vec['fs'] } };
+    }
+    return { s: there(pdFn(node(target, params), axes, params)) };
   }
 
   /** F(2, 3) or F(2x, y, 1): a field (named with a capital, or written F(x, y) = …) at a point, a
@@ -967,6 +1101,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = []): 
         const value = f({ x: 0, y: 0, z: 0, args: [] });
         if (Number.isFinite(value)) return { kind: 'value', name: '', value, slider: false };
       }
+      if (f && hasPd(d.expr)) throw new Error('This is a number at each point: name it, h = ∂f/∂x, or make a field of it, (∂f/∂x, ∂f/∂y)');
       throw new Error('Write a field: (u, v), F = (u, v) or F = u î + v ĵ');
     }
     if (d.kind === 'func') {
@@ -1059,6 +1194,9 @@ export function divCurl(fn: FieldFn, dim: 2 | 3, x: number, y: number, z: number
   const curl: [number, number, number] = [dy[2] - dz[1], dz[0] - dx[2], dx[1] - dy[0]];
   return { div, curl };
 }
+
+/** The rounding of a value, relative to its size (a few times the machine epsilon). */
+const ROUNDING = 1e-15;
 
 /** A derivative worked out numerically: what is left of 0 by rounding (1e-11) is 0. */
 const tidyZero = (v: number) => (Math.abs(v) < 1e-7 ? 0 : v);

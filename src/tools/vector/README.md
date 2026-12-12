@@ -76,6 +76,15 @@ with the word still reads) works the field out numerically at every point:
   the box can be looked through (a 2D field's: one layer at z = 0). `∇×F` is a new field, drawn with arrows
   like any other, and a named one (`G = ∇×F`) can be used in other lines.
 
+**Partial derivatives** are written with ∂ (type the word partial, or pick them from the Functions panel):
+`∂f/∂x` of a name, `∂/∂x (x²y)` of what follows (as `d/dx` reads: `∂/∂x x²y` too, up to a + or −), `∂_x f`, and
+higher orders `∂²f/∂x²`, `∂²f/∂x∂y`, `∂³f/∂x²∂z` (up to the third). Of a number they give a number at each point,
+to use in fields, `F = (∂f/∂x, ∂f/∂y)` (the gradient of f), or to name, `h = ∂f/∂x`; of a vector they give a vector,
+component by component, so `G = ∂F/∂x` is a new field. A function of the coordinates is differentiated at them:
+`∂g/∂x` with `g(x, y) = x y` is ∂/∂x of g(x, y). With a point after it, `∂f/∂x(1, 2)` is the value there (a vector
+for a field). They are nested central differences, the step growing with the order so rounding stays small;
+what is below the rounding of the differences comes out as exactly 0, so `∂²x/∂x²` is 0.
+
 A field is evaluated at a point by calling it: `F(2, 3)` is a vector, `G = F(2x, y)` a new field, and the
 divergence or curl of a constant vector is a number or vector, `∇·F(2, 3) = 0`.
 
