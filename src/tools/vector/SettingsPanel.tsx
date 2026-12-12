@@ -7,9 +7,9 @@ import { Toggle, enterBlur } from '../../shared/settings';
 /** A number as a number field shows it: six significant digits, plain. */
 const plain = (v: number) => String(+v.toPrecision(6));
 
-/** The settings under the list's header (the sliders button): the view's size, the colour scale of
- *  |F|, how dense the field is drawn, the grid, and the built-in constants. */
-export function SettingsPanel({ dim }: { dim: 2 | 3 }) {
+/** The graph's settings (the sliders button next to the plot): the view's size, the colour scale of
+ *  |F|, how dense the field is drawn, and the grid. */
+export function GraphSettings({ dim }: { dim: 2 | 3 }) {
   const s = useStore((st) => st.settings);
   const set = useStore((st) => st.setSettings);
   const autoMax = useStore((st) => st.autoColorMax);
@@ -69,7 +69,18 @@ export function SettingsPanel({ dim }: { dim: 2 | 3 }) {
         />
         {style === 'arrows' && <Toggle label="Arrow length ∝ |F|" on={s.scaled} onChange={(v) => set({ scaled: v })} />}
       </div>
-      <ConstantsSettings off={s.constantsOff} onChange={(constantsOff) => set({ constantsOff })} />
+    </div>
+  );
+}
+
+/** The list's settings (the sliders button over the list): what is not about the graph, the
+ *  built-in constants. */
+export function SettingsPanel() {
+  const off = useStore((st) => st.settings.constantsOff);
+  const set = useStore((st) => st.setSettings);
+  return (
+    <div className="settings vf-settings">
+      <ConstantsSettings off={off} onChange={(constantsOff) => set({ constantsOff })} />
     </div>
   );
 }

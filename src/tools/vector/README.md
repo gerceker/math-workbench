@@ -56,10 +56,12 @@ out in numbers (`a = (2, 1)`, `b = 2î − ĵ`, also with fractions) can be drag
 numbers can in the complex grapher: the line is rewritten in the same form, rounded for the zoom (a 3D
 vector keeps its z). One worked out from others (`c = 2b`) stays where it is; dragging there moves the view.
 
-The sliders button over the list opens the settings: the half-width of the view (2D, 10⁻⁴ to 10⁵, as far as zoom goes) or of the box (3D),
+The sliders button in the column of view buttons at the plot's top right opens the graph's settings, in a panel
+beside it that stays open while the plot is used (the button or Esc closes it): the half-width of the view (2D, 10⁻⁴ to 10⁵, as far as zoom goes) or of the box (3D),
 the colour scale of |F| (picked from what is in view while **Zoom scales colour** is on; a value typed in fixes
 it), how dense the field is drawn (also in the bar over the plot), **Grid & frame** (the 2D grid; the 3D box
-and its floor grid), arrow length ∝ |F|, and the built-in constants.
+and its floor grid) and arrow length ∝ |F|. The sliders button over the list holds what is not about the graph:
+the built-in constants.
 
 **Divergence and curl**: a line `∇·F` or `∇×F` (type the words div and curl: they turn into ∇· and ∇×; or
 pick them from the Functions panel; also `∇·(F(x, y, z))`, and named, `D = ∇·F`, `G = ∇×F`; `div(F)` written

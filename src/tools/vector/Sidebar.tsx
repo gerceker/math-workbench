@@ -34,7 +34,7 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
 };
 
 /** The expression list: one field, value or function per line. */
-export function Sidebar({ results, colorOf, single, dim }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean; dim: 2 | 3 }) {
+export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
   const rows = useStore((s) => s.rows);
   const { insertAfter, clearAll } = useStore.getState();
   const [showFunctions, setShowFunctions] = useState(false);
@@ -62,7 +62,7 @@ export function Sidebar({ results, colorOf, single, dim }: { results: LineResult
           <button
             className={`vf-btn vf-icon ${showSettings ? 'on' : ''}`}
             onClick={() => setShowSettings((v) => !v)}
-            title="Settings"
+            title="Settings: built-in constants"
             aria-label="Settings"
             aria-expanded={showSettings}
           >
@@ -78,7 +78,7 @@ export function Sidebar({ results, colorOf, single, dim }: { results: LineResult
         </div>
       </div>
       {showFunctions && <FunctionsPanel catalog={CATALOG} list={useStore.getState} onClose={closeFunctions} />}
-      {showSettings && <SettingsPanel dim={dim} />}
+      {showSettings && <SettingsPanel />}
       <div className="vf-cards">
         <SortableCards ids={movable(rows)} onMove={useStore.getState().moveRow}>
           {rows.map((r, i) => (

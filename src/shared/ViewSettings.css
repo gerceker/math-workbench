@@ -1,0 +1,21 @@
+/* The graph settings panel next to the plot's view buttons (ViewSettings.tsx). */
+.view-settings-btn.on, .view-settings-btn.on:hover { background: var(--accent-soft) !important; color: var(--accent-ink) !important; }
+.view-settings-pop {
+  position: fixed; z-index: 40; width: 300px; max-width: calc(100vw - 80px); max-height: calc(100vh - 140px); overflow: auto;
+  border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  padding: 4px 0 2px;
+}
+.view-settings-pop .settings { margin: 0 10px 10px; }
+.view-settings-head {
+  display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 8px 14px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.view-settings-close {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer;
+}
+.view-settings-close:hover { background: var(--card-hi); color: var(--text); }
+@media (max-width: 720px) {
+  .view-settings-pop { width: 260px; }
+}
+.view-settings-pop .field label { white-space: nowrap; }
+.view-settings-pop .field input[type=range] { width: 120px; min-width: 0; }

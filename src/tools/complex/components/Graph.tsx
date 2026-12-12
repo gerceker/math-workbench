@@ -5,6 +5,8 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { ProjectionRig, ProjectionSlider } from '../../../shared/plot3d/Projection';
+import { ViewSettingsButton } from '../../../shared/ViewSettings';
+import { GraphSettings } from './SettingsPanel';
 import type Complex from 'complex.js';
 import { PERSPECTIVE_DEFAULT, useStore, type Settings } from '../store';
 import { useTheme } from '../../../shared/theme';
@@ -362,6 +364,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
         <button title="Reset view and domain" onClick={resetView}>
           <Icon d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
         </button>
+        <ViewSettingsButton><GraphSettings /></ViewSettingsButton>
         {is2D && <CoordSwitch polar={!!settings.polar} onChange={(polar) => useStore.getState().setSettings({ polar })} />}
       </div>
 

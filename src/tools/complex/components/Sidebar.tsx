@@ -103,7 +103,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           </button>
           <button
             className={`ghost-btn icon-only ${showSettings ? 'on' : ''}`}
-            title="Graph settings"
+            title="Settings: built-in constants"
             onClick={() => setShowSettings((v) => !v)}
           >
             <SlidersIcon />

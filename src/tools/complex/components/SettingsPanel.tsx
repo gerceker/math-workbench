@@ -3,7 +3,9 @@ import { MODES } from '../modes';
 import { ConstantsSettings } from '../../../shared/ConstantsSettings';
 import { Toggle, enterBlur } from '../../../shared/settings';
 
-export function SettingsPanel() {
+/** The graph's settings (the sliders button next to the plot): view size, height or colour scale,
+ *  density, and how things are drawn. */
+export function GraphSettings() {
   const s = useStore((st) => st.settings);
   const set = useStore((st) => st.setSettings);
   const kind = MODES[useStore((st) => st.mode)].kind;
@@ -69,7 +71,18 @@ export function SettingsPanel() {
         {vector && s.vectorStyle === 'arrows' && <Toggle label="Arrow length ∝ |w|" on={s.arrowScale} onChange={(v) => set({ arrowScale: v })} />}
         {vector && <Toggle label="Pólya field (conj f)" on={s.polya} onChange={(v) => set({ polya: v })} />}
       </div>
-      <ConstantsSettings off={s.constantsOff} onChange={(constantsOff) => set({ constantsOff })} />
+    </div>
+  );
+}
+
+/** The list's settings (the sliders button over the list): what is not about the graph, the
+ *  built-in constants. */
+export function SettingsPanel() {
+  const off = useStore((st) => st.settings.constantsOff);
+  const set = useStore((st) => st.setSettings);
+  return (
+    <div className="settings">
+      <ConstantsSettings off={off} onChange={(constantsOff) => set({ constantsOff })} />
     </div>
   );
 }

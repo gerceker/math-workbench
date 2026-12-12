@@ -86,7 +86,7 @@ export default function App() {
     <div className="vf-shell">
       <TopBar />
       <div className="vf-workspace">
-        <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} dim={fields[0]?.dim ?? 3} />
+        <Sidebar results={results} colorOf={colorOf} single={fields.length === 1} />
         <main className="vf-stage">
           {view === '2d' ? <Plot2D fields={fields} curves={curves} vectors={vectors} heats={heats} probes={probes} /> : <Plot3D fields={fields} curves={curves} vectors={vectors} heats={heats} />}
           <Controls fields={fields} vectors={vectors.length > 0} probes={probes} />

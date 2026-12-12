@@ -24,7 +24,10 @@ drag rotates. Parametric mode still zooms about its centre, and its right drag m
 The cube slider in the top-left bar of the 3D modes goes from orthographic (left: parallel edges stay parallel) to
 strong perspective (right); the camera moves along its line of sight as the field of view changes, so the box keeps
 its size on screen. The cube buttons at its ends jump to either end, and a double click puts back the default.
-**See-through surfaces** (in the settings, off by default) draws the 3D surfaces half transparent, so the far side
+The graph's settings (view size, height cap or colour scale, density and the switches for how things are drawn) are
+under the sliders button in the column of view buttons at the plot's top right, in a panel beside it that stays open
+while the plot is used (the button or Esc closes it); the sliders button over the list holds the built-in constants.
+**See-through surfaces** (in the graph settings, off by default) draws the 3D surfaces half transparent, so the far side
 of a surface, the surfaces behind it and the grid under it show through.
 
 A line `z = …` in terms of `t` (also `z(s) = …`, a bare expression in `t`, or a named function of `t` such as
