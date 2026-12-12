@@ -202,15 +202,15 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
 function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, number, number]; color: string; axis: string; grid: string; box: boolean; polar: boolean }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)), []);
   const [ox, oy, oz] = origin;
+  // The axes, where they pass through the box: thick lines (Line2) drawn over the field, as 1-pixel
+  // ones are lost among the arrows.
   const axes = useMemo(() => {
-    const p: number[] = [];
+    const p: [number, number, number][] = [];
     const inside = (a: number, b: number) => Math.abs(a) <= S && Math.abs(b) <= S;
-    if (inside(oy, oz)) p.push(-S, oy, oz, S, oy, oz);
-    if (inside(ox, oz)) p.push(ox, -S, oz, ox, S, oz);
-    if (inside(ox, oy)) p.push(ox, oy, -S, ox, oy, S);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    return g;
+    if (inside(oy, oz)) p.push([-S, oy, oz], [S, oy, oz]);
+    if (inside(ox, oz)) p.push([ox, -S, oz], [ox, S, oz]);
+    if (inside(ox, oy)) p.push([ox, oy, -S], [ox, oy, S]);
+    return p;
   }, [ox, oy, oz]);
   // The grid lies in the plane z = 0 (where the x and y axes cross), as the complex plane in the
   // complex grapher; when z = 0 is out of the box, on its nearest face. An 8 × 8 grid, or (polar)
@@ -240,13 +240,13 @@ function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, num
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
   }, [polar, ox, oy, oz]);
-  useEffect(() => () => axes.dispose(), [axes]);
   useEffect(() => () => floor.dispose(), [floor]);
   return (
     <group>
       {box && <lineSegments geometry={floor}><lineBasicMaterial color={grid} /></lineSegments>}
       {box && <lineSegments geometry={edges}><lineBasicMaterial color={color} /></lineSegments>}
-      <lineSegments geometry={axes}><lineBasicMaterial color={axis} /></lineSegments>
+      {/* Over the arrows (no depth test), so the field can't hide them. */}
+      {axes.length > 0 && <Line points={axes} segments color={axis} lineWidth={3.4} depthTest={false} renderOrder={10} />}
     </group>
   );
 }
