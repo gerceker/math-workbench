@@ -28,6 +28,12 @@ const S = 3;
 export const clamp3d = (r: number) => Math.min(1e6, Math.max(1e-4, r));
 
 /** A coordinate rounded to about a hundredth of the box (so dragging doesn't print 13.4451). */
+/** The step of the numbers on the axes: about a third of the half-width, rounded to 1, 2 or 5 × 10ⁿ. */
+function tickStep(R: number) {
+  const raw = R / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
+}
+
 function roundTo(v: number, R: number) {
   const step = Math.pow(10, Math.floor(Math.log10(R)) - 2);
   const r = Math.round(v / step) * step;
@@ -107,6 +113,19 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
     if (inside(ay, az)) items.push({ p: [e, ay, az], text: 'x', cls: 'axis-name' });
     if (inside(ax, az)) items.push({ p: [ax, e, az], text: 'y', cls: 'axis-name' });
     if (inside(ax, ay)) items.push({ p: [ax, ay, e], text: 'z', cls: 'axis-name' });
+    // Numbers along each axis that passes through the box, as in the complex grapher's 3D views (the
+    // tick marks across the axes are drawn by Frame, from the same steps).
+    const step = tickStep(R), off = S * 0.07;
+    const along = (c: number, f: (s: number, t: number) => void) => {
+      for (let j = Math.ceil((c - R) / step - 1e-9); j * step <= c + R + 1e-9; j++) {
+        const t = +(j * step).toPrecision(12);
+        if (t !== 0) f((t - c) / k, t);
+      }
+    };
+    if (inside(ay, az)) along(cx, (s, t) => items.push({ p: [s, ay - off, az], text: fmtNum(t), cls: 'tick' }));
+    if (inside(ax, az)) along(cy, (s, t) => items.push({ p: [ax + off, s, az], text: fmtNum(t), cls: 'tick' }));
+    if (inside(ax, ay)) along(cz, (s, t) => items.push({ p: [ax + off, ay - off, s], text: fmtNum(t), cls: 'tick' }));
+    if (inside(ay, az) && inside(ax, az)) items.push({ p: [ax + off * 0.7, ay - off * 0.7, az], text: '0', cls: 'tick' });
     items.push(
       { p: [S, -S * 1.08, -S], text: roundTo(cx + R, R), cls: 'tick' },
       { p: [-S, -S * 1.08, -S], text: roundTo(cx - R, R), cls: 'tick' },
@@ -140,7 +159,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         <ambientLight intensity={0.85} />
         <directionalLight position={[4, -6, 9]} intensity={1.7} />
         <directionalLight position={[-6, 5, -3]} intensity={0.45} />
-        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} polar={!!settings.polar} />
+        <Frame origin={[-cx / k, -cy / k, -cz / k]} step={tickStep(R) / k} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} polar={!!settings.polar} />
         {flow
           ? fields[0] && (fields[0].dim === 3 || z0 !== null) && (
             <Flow3D
@@ -199,7 +218,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
 
 /** The box's edges, the parts of the axes inside it and a grid on the floor (scene units); without
  *  `box` (Grid & frame off), the axes only. */
-function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, number, number]; color: string; axis: string; grid: string; box: boolean; polar: boolean }) {
+function Frame({ origin, step, color, axis, grid, box, polar }: { origin: [number, number, number]; step: number; color: string; axis: string; grid: string; box: boolean; polar: boolean }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)), []);
   const [ox, oy, oz] = origin;
   // The axes, where they pass through the box: thick lines (Line2) drawn over the field, as 1-pixel
@@ -212,6 +231,20 @@ function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, num
     if (inside(ox, oy)) p.push([ox, oy, -S], [ox, oy, S]);
     return p;
   }, [ox, oy, oz]);
+  // Short tick marks across the axes at their numbers (every `step` scene units from the origin).
+  const marks = useMemo(() => {
+    const p: [number, number, number][] = [];
+    const inside = (a: number, b: number) => Math.abs(a) <= S && Math.abs(b) <= S;
+    const tl = S * 0.025;
+    const each = (o: number, f: (s: number) => void) => {
+      if (!(step > 0)) return;
+      for (let j = Math.ceil((-S - o) / step - 1e-9); o + j * step <= S + 1e-9 && j < 1e4; j++) if (j !== 0) f(o + j * step);
+    };
+    if (inside(oy, oz)) each(ox, (s) => p.push([s, oy - tl, oz], [s, oy + tl, oz]));
+    if (inside(ox, oz)) each(oy, (s) => p.push([ox - tl, s, oz], [ox + tl, s, oz]));
+    if (inside(ox, oy)) each(oz, (s) => p.push([ox - tl, oy, s], [ox + tl, oy, s]));
+    return p;
+  }, [ox, oy, oz, step]);
   // The grid lies in the plane z = 0 (where the x and y axes cross), as the complex plane in the
   // complex grapher; when z = 0 is out of the box, on its nearest face. An 8 × 8 grid, or (polar)
   // circles a cell apart around the z axis, and rays.
@@ -247,6 +280,7 @@ function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, num
       {box && <lineSegments geometry={edges}><lineBasicMaterial color={color} /></lineSegments>}
       {/* Over the arrows (no depth test), so the field can't hide them. */}
       {axes.length > 0 && <Line points={axes} segments color={axis} lineWidth={3.4} depthTest={false} renderOrder={10} />}
+      {marks.length > 0 && <Line points={marks} segments color={axis} lineWidth={2.4} depthTest={false} renderOrder={10} />}
     </group>
   );
 }

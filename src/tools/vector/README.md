@@ -145,7 +145,8 @@ A line is moved up or down the list by dragging its number (01, 02, …); the em
   through the box. The box is a window onto space showing centre ± R on each axis: it keeps its size on screen,
   and scrolling (or pinching, or the +/− buttons) changes R, so zooming out brings more of the field in.
   Right-drag, Shift + drag or two fingers move the centre, so the field slides through the box; drag to orbit.
-  The corners show the box's bounds, and the axes are drawn where they pass through it.
+  The corners show the box's bounds, and the axes are drawn where they pass through it: thick, over the field,
+  with numbers every 1, 2 or 5 × 10ⁿ and short tick marks, as in the complex grapher's 3D views.
   The cube slider in the bar goes from orthographic (left: parallel edges stay parallel) to strong perspective
   (right), keeping the box's size on screen; its end buttons jump to either end, a double click restores the default.
 
