@@ -88,7 +88,8 @@ what is below the rounding of the differences comes out as exactly 0, so `∂²x
 
 **Circulation** (line integrals of a field along a curve, 2D or 3D): `∮_C F · dr` with the name of a curve of the
 list under ∮ (C, C₁, … for unnamed ones, or its own name, `r`), any vector after it (`∮_C (−y, x) · dr`), and
-`dr`, `d\vec r` or `d\mathbf r` at the end. Type `oint` (∮) or `int` (∫): the symbol is offered beside the letters as Greek
+`dr`, `d\vec r` or `d\mathbf r` at the end (or d and the curve's own name, `∮_C F · dC`; any other
+differential, such as `dx` or `dd`, is an error). Type `oint` (∮) or `int` (∫): the symbol is offered beside the letters as Greek
 letters are, Enter takes it and leaves the caret in the slot under it for the curve's name; or pick it from the
 Functions panel. `∫_C` reads the same; ∮ only says the curve is closed. The value is
 ∫ F(r(t)) · r′(t) dt over the curve's own interval of t (its card's `a ≤ t ≤ b`), so it follows the curve's

@@ -378,6 +378,8 @@ const PD_BELOW = /\\partial\s*\{?\s*([xyz])\s*\}?\s*(?:\^\s*\{?\s*(\d)\s*\}?)?/g
 const LINE_INT = /\\(o?)int\s*_\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|[A-Za-z]|\\[a-zA-Z]+)\s*(.*?)\s*\\cdot\s*d\s*(?:\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])|\\(?:mathbf|boldsymbol|bm)\s*\{\s*([a-zA-Z])\s*\}|([a-zA-Z])(?![a-zA-Z]))/g;
 /** ∫_C f ds (by arc length): not yet. */
 const LINE_INT_S = 'LineIntS';
+/** A differential that is not dr: ∫_C F · dd. */
+const LINE_INT_D = 'LineIntD';
 
 function normalize(latex: string) {
   return openFences(latex)
@@ -417,8 +419,11 @@ function normalize(latex: string) {
     // ∮_C F · dr and ∫_C F · dr: the operator LineInt (LineOint) with the curve and the field in
     // brackets, read as one node by lineIntegrals (Compute Engine can't read F · dr).
     .replace(LINE_INT, (_, o: string, curve: string, body: string, ...ds: (string | undefined)[]) => {
-      const op = ds.slice(0, 4).find(Boolean) === 's' ? LINE_INT_S : o ? 'LineOint' : 'LineInt';
       const c = curve.startsWith('{') ? curve.slice(1, -1) : curve;
+      // d and r (the point of the curve), or the curve's own name: ∮_γ F · dγ. ds is the arc length.
+      const d = ds.slice(0, 4).find(Boolean);
+      const own = c.replace(/\\vec\s*\{\s*([a-zA-Z])\s*\}|\\vec\s*([a-zA-Z])/, '$1$2').replace(/_.*$/, '').trim();
+      const op = d === 's' ? LINE_INT_S : d !== 'r' && d !== own ? LINE_INT_D : o ? 'LineOint' : 'LineInt';
       return `\\operatorname{${op}}\\left(${c}\\right)\\left(${body.trim() || '\\placeholder{}'}\\right)`;
     })
     .trim();
@@ -442,8 +447,9 @@ function lineIntegrals(j: Json): Json {
   const out: Json[] = ['InvisibleOperator'];
   for (let k = 1; k < kids.length; k++) {
     const n = nameOf(kids[k]);
-    if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S) {
+    if (n === 'LineInt' || n === 'LineOint' || n === LINE_INT_S || n === LINE_INT_D) {
       if (n === LINE_INT_S) throw new Error('∫ f ds, along the arc length, comes later: for the circulation write ∮_C F · dr');
+      if (n === LINE_INT_D) throw new Error('A line integral ends in dr, the step along the curve: ∮_C F · dr');
       out.push(['LineIntegral', n === 'LineOint', kids[k + 1], kids[k + 2]]);
       k += 2;
     } else out.push(kids[k]);
