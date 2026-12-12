@@ -36,6 +36,7 @@ function Site() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             {TOOLS.filter((t) => t.page).map((t) => <Route key={t.path} path={`/${t.path}`} element={<ToolPage tool={t} />} />)}
+            {TOOLS.flatMap((t) => (t.oldPaths ?? []).map((p) => <Route key={p} path={`/${p}`} element={<Navigate to={`/${t.path}`} replace />} />))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

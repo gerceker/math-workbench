@@ -119,7 +119,7 @@ function TopBar() {
             <path d="M4 18 13 9" /><path d="M9 9h4v4" /><path d="M13 20l6-6" /><path d="M16 14h3v3" /><path d="M5 9l4-4" /><path d="M6 5h3v3" />
           </svg>
         </span>
-        <span className="vf-wordmark">vector<span>fields</span></span>
+        <span className="vf-wordmark">multivariable<span>calculator</span></span>
       </div>
       <div className="vf-seg vf-views" role="radiogroup" aria-label="View">
         {(['2d', '3d'] as const).map((k) => (

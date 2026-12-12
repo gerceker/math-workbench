@@ -19,10 +19,12 @@ export type Tool = {
   blurb: string;
   tags: string[];
   /** The illustration on its card on the main page (see Home.tsx). */
-  art: 'complex' | 'vector' | 'multivariable';
+  art: 'complex' | 'multivariable';
   page?: LazyExoticComponent<ComponentType>;
   /** The tool's own version (a ready tool has one). */
   version?: Version;
+  /** Earlier paths of the tool, sent on to its page (links shared before a rename keep working). */
+  oldPaths?: string[];
 };
 
 export const TOOLS: Tool[] = [
@@ -36,19 +38,13 @@ export const TOOLS: Tool[] = [
     version: { stage: 'beta', number: '1.16.0' },
   },
   {
-    path: 'vector-fields',
-    name: 'Vector fields',
-    blurb: 'Fields F(x, y) and F(x, y, z), written as (u, v), F = (u, v, w) or F = u i + v j + w k: arrows and streamlines in 2D, arrows in a 3D box, with divergence and curl at the pointer.',
+    path: 'multivariable',
+    name: 'Multivariable calculator',
+    blurb: 'Vector fields F(x, y) and F(x, y, z) as arrows, streamlines and flow, with partial derivatives, divergence and curl, curves typed or drawn, and line integrals along them: circulation, flux and arc length.',
     tags: ['2D', '3D', 'ℝ² → ℝ²', 'ℝ³ → ℝ³'],
-    art: 'vector',
+    art: 'multivariable',
     page: lazy(() => import('./tools/vector')),
     version: { stage: 'alpha', number: '0.18.0' },
-  },
-  {
-    path: 'multivariable',
-    name: 'Multivariable functions',
-    blurb: 'Graph f(x, y) as surfaces and contour maps, with gradients, level curves and critical points.',
-    tags: ['3D', 'ℝ² → ℝ'],
-    art: 'multivariable',
+    oldPaths: ['vector-fields'],
   },
 ];

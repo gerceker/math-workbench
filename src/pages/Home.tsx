@@ -73,31 +73,48 @@ function Art({ kind }: { kind: Tool['art'] }) {
       </svg>
     );
   }
-  if (kind === 'vector') {
-    // A rotating field with a little outflow: arrows on a lattice.
-    const arrows = [];
-    for (let i = 0; i < 7; i++) {
-      for (let j = 0; j < 5; j++) {
-        const x = 20 + i * 20, y = 14 + j * 18, X = (x - 80) / 40, Y = (50 - y) / 40;
-        const u = -Y + 0.25 * X, v = X + 0.25 * Y, m = Math.hypot(u, v) || 1;
-        const L = 7, dx = (u / m) * L, dy = (-v / m) * L;
-        arrows.push(
-          <g key={`${i}-${j}`} opacity={0.45 + 0.55 * Math.min(1, m / 1.6)}>
-            <line x1={x - dx} y1={y - dy} x2={x + dx * 0.55} y2={y + dy * 0.55} />
-            <path d={`M${x + dx} ${y + dy} L${x + dx * 0.4 - dy * 0.45} ${y + dy * 0.4 + dx * 0.45} L${x + dx * 0.4 + dy * 0.45} ${y + dy * 0.4 - dx * 0.45}Z`} />
-          </g>,
-        );
-      }
+  // Multivariable: a field's arrows above the diagonal, a surface z = f(x, y) below it.
+  const arrows = [];
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 5; j++) {
+      const x = 12 + i * 19, y = 11 + j * 17;
+      if (y > 92 - x * 0.56) continue; // above the diagonal only
+      const X = (x - 60) / 40, Y = (40 - y) / 40;
+      const u = -Y + 0.25 * X, v = X + 0.25 * Y, m = Math.hypot(u, v) || 1;
+      const L = 6, dx = (u / m) * L, dy = (-v / m) * L;
+      arrows.push(
+        <g key={`${i}-${j}`} opacity={0.45 + 0.55 * Math.min(1, m / 1.6)}>
+          <line x1={x - dx} y1={y - dy} x2={x + dx * 0.55} y2={y + dy * 0.55} />
+          <path d={`M${x + dx} ${y + dy} L${x + dx * 0.4 - dy * 0.45} ${y + dy * 0.4 + dx * 0.45} L${x + dx * 0.4 + dy * 0.45} ${y + dy * 0.4 - dx * 0.45}Z`} />
+        </g>,
+      );
     }
-    return <svg viewBox="0 0 160 100" className="art-arrows">{arrows}</svg>;
   }
-  // Level curves of a hill with two peaks.
+  // The surface: a hill on a square grid seen from above at an angle, drawn back to front so
+  // nearer cells cover farther ones; each cell tinted by its height.
+  const N = 10, f = (u: number, v: number) => Math.exp(-2.2 * (u * u + v * v)) * 0.9 + 0.12 * u;
+  const P = (u: number, v: number) => [112 + (u - v) * 34, 70 + (u + v) * 12 - f(u, v) * 34];
+  const cells = [];
+  for (let s = 0; s <= 2 * (N - 1); s++) {
+    for (let a = 0; a < N; a++) {
+      const b = s - a;
+      if (b < 0 || b >= N) continue;
+      const u0 = -1 + (2 * a) / N, u1 = -1 + (2 * (a + 1)) / N, v0 = -1 + (2 * b) / N, v1 = -1 + (2 * (b + 1)) / N;
+      const pts = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map((q) => q.join(',')).join(' ');
+      const z = f((u0 + u1) / 2, (v0 + v1) / 2);
+      cells.push(
+        <g key={`${a}-${b}`}>
+          <polygon points={pts} className="art-base" />
+          <polygon points={pts} style={{ fillOpacity: 0.12 + 0.55 * Math.max(0, Math.min(1, z)) }} />
+        </g>,
+      );
+    }
+  }
   return (
-    <svg viewBox="0 0 160 100" className="art-levels">
-      {[34, 26, 18, 10].map((r, k) => <ellipse key={`a${k}`} cx="58" cy="52" rx={r * 1.25} ry={r} />)}
-      {[22, 15, 8].map((r, k) => <ellipse key={`b${k}`} cx="112" cy="44" rx={r * 1.15} ry={r} />)}
-      <circle cx="58" cy="52" r="2.5" className="art-peak" />
-      <circle cx="112" cy="44" r="2.5" className="art-peak" />
+    <svg viewBox="0 0 160 100" className="art-multi">
+      <g className="art-arrows">{arrows}</g>
+      <g className="art-surface">{cells}</g>
+      <line x1="0" y1="96" x2="160" y2="6" className="art-divide" />
     </svg>
   );
 }

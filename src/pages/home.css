@@ -33,8 +33,9 @@ a.tool-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset
 .art-glyph { font-family: 'Times New Roman', serif; font-weight: bold; font-size: 17px; fill: var(--text); }
 .art-arrows line { stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; }
 .art-arrows path { fill: var(--accent-ink); }
-.art-levels ellipse { fill: none; stroke: var(--accent-ink); stroke-width: 1.3; opacity: 0.75; }
-.art-levels .art-peak { fill: var(--accent-ink); }
+.art-surface polygon { fill: var(--accent); stroke: var(--accent-ink); stroke-width: 0.6; stroke-linejoin: round; }
+.art-surface .art-base { fill: var(--card); stroke: none; }
+.art-divide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
 
 .tool-text { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -6,8 +6,7 @@ has its own page and keeps its work in the browser (localStorage).
 | Tool | Page | Status |
 | --- | --- | --- |
 | [Complex grapher](src/tools/complex/README.md): functions w = f(z) as surfaces, domain colouring, vector fields with ∇·F and ∇×F, z → w maps, parametric curves, contour integrals | `#/complex` | ready |
-| [Vector fields](src/tools/vector/README.md): F(x, y) and F(x, y, z) written as `(u, v)`, `F = (u, v, w)` or `F = u i + v j + w k`; arrows and streamlines in 2D, arrows in a 3D box, divergence and curl at the pointer, partial derivatives, curves (typed or drawn) the circulation ∮_C F · dr along them and the flux ∮_C F · n ds across them | `#/vector-fields` | ready |
-| Multivariable functions: f(x, y) as surfaces and contour maps | `#/multivariable` | planned |
+| [Multivariable calculator](src/tools/vector/README.md): vector fields F(x, y) and F(x, y, z) written as `(u, v)`, `F = (u, v, w)` or `F = u i + v j + w k`; arrows, streamlines and flow in 2D, arrows in a 3D box, divergence and curl at the pointer, partial derivatives, curves (typed or drawn), and line integrals along them: the circulation ∮_C F · dr, the flux ∮_C F · n ds and ∫_C f ds by arc length. Scalar functions f(x, y) as surfaces are planned in the same tool | `#/multivariable` (was `#/vector-fields`, which still leads there) | ready |
 
 ## Run
 
@@ -30,7 +29,7 @@ npm run build    # production build in dist/
 | `src/shared/ViewSettings.tsx` | The graph settings button and panel beside each plot's view buttons |
 | `src/shared/plot3d/` | Text labels pinned to 3D points, and the orthographic ↔ perspective slider (`Projection.tsx`, `fov.ts`) |
 | `src/tools/complex/` | The complex grapher ([its README](src/tools/complex/README.md)) |
-| `src/tools/vector/` | The vector field tool ([its README](src/tools/vector/README.md)) |
+| `src/tools/vector/` | The multivariable calculator, once the vector field tool ([its README](src/tools/vector/README.md)) |
 
 ### Adding a tool
 
@@ -41,7 +40,7 @@ npm run build    # production build in dist/
 3. Use `<Logo link />` and `<ThemeButton />` from `src/shared/chrome.tsx` in its top bar, and `useTheme` for colours
    that depend on the theme.
 4. Keep its saved state under its own localStorage key (the complex grapher uses `complex-grapher`).
-5. Give its CSS classes a prefix of its own (the vector tool uses `vf-`): a tool's styles stay loaded after
+5. Give its CSS classes a prefix of its own (the multivariable calculator uses `vf-`): a tool's styles stay loaded after
    leaving it, so two tools must not share class names.
 
 The pages use hash URLs (`…/#/complex`), so they work on GitHub Pages as they are: the server only ever serves
@@ -65,7 +64,7 @@ declared ready for the next one, independently of its number.
 | Tool | Version |
 | --- | --- |
 | Complex grapher | `beta-1.16.0` |
-| Vector fields | `alpha-0.18.0` |
+| Multivariable calculator | `alpha-0.18.0` |
 
 ## Deploy (GitHub Pages)
 
