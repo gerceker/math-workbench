@@ -21,6 +21,9 @@ smaller or larger square around it. The box always shows centre ± range, the sa
 grid, the Re and Im axes and their numbers follow it. A right drag (or shift + left drag) slides the surface
 through the box, which stays where it is: the point of the plane you grab stays under the pointer. A plain left
 drag rotates. Parametric mode still zooms about its centre, and its right drag moves the camera.
+The cube slider in the top-left bar of the 3D modes goes from orthographic (left: parallel edges stay parallel) to
+strong perspective (right); the camera moves along its line of sight as the field of view changes, so the box keeps
+its size on screen. The cube buttons at its ends jump to either end, and a double click puts back the default.
 
 A line `z = …` in terms of `t` (also `z(s) = …`, a bare expression in `t`, or a named function of `t` such as
 `b(t) = t + t^2 i`, which other lines can still call) is a parametric curve. Every curve has a name: give it one

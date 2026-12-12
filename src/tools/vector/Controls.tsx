@@ -1,5 +1,6 @@
 import { CoordSwitch } from '../../shared/plot2d/CoordSwitch';
-import { useStore } from './store';
+import { PERSPECTIVE_DEFAULT, useStore } from './store';
+import { ProjectionSlider } from '../../shared/plot3d/Projection';
 import { OpPalette } from '../../shared/plot2d/OpPalette';
 import { probeLatex } from './math/drag';
 import { prettyName } from './math/compile';
@@ -51,6 +52,7 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
             onChange={(e) => set(is2d ? { density2d: +e.target.value } : { density3d: +e.target.value })}
           />
         </label>
+        {!is2d && <ProjectionSlider value={s.perspective} defaultValue={PERSPECTIVE_DEFAULT} onChange={(perspective) => set({ perspective })} />}
         {vectors && (
           <div className="vf-seg" role="radiogroup" aria-label="Draw constant vectors as">
             {([['arrow', 'Vectors', 'Constant vectors as arrows from the origin'], ['point', 'Points', 'Constant vectors as the points at their tips']] as const).map(([k, t, tip]) => (

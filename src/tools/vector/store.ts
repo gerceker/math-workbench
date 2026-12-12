@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { perspectiveOf } from '../../shared/plot3d/fov';
 import { nablaWords } from '../../shared/latex';
 import { hatUnits } from './math/units';
 
@@ -42,12 +43,17 @@ export type Settings = {
   /** The colour scale of |F|: picked from what is in view (and so changing with zoom), or fixed at colorMax. */
   colorAuto: boolean;
   colorMax: number;
+  /** 3D: orthographic (0) to perspective (1), see shared/plot3d/Projection.tsx. */
+  perspective: number;
 };
+
+/** The 3D view's look before the slider: a field of view of 38°. */
+export const PERSPECTIVE_DEFAULT = perspectiveOf(38);
 
 export const DEFAULT_SETTINGS: Settings = {
   view: '2d', style2d: 'arrows', style3d: 'arrows', scaled: false, density2d: 22, density3d: 7,
   centerX: 0, centerY: 0, range: 4, grid: true, range3d: 3, center3d: [0, 0, 0], zSlice: 0, vectorStyle: 'arrow', tMin: 0, tMax: 2 * Math.PI, constantsOff: [],
-  colorAuto: true, colorMax: 1, polar: false,
+  colorAuto: true, colorMax: 1, polar: false, perspective: PERSPECTIVE_DEFAULT,
 };
 
 type State = {

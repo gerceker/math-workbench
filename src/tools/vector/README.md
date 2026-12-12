@@ -142,6 +142,8 @@ A line is moved up or down the list by dragging its number (01, 02, …); the em
   and scrolling (or pinching, or the +/− buttons) changes R, so zooming out brings more of the field in.
   Right-drag, Shift + drag or two fingers move the centre, so the field slides through the box; drag to orbit.
   The corners show the box's bounds, and the axes are drawn where they pass through it.
+  The cube slider in the bar goes from orthographic (left: parallel edges stay parallel) to strong perspective
+  (right), keeping the box's size on screen; its end buttons jump to either end, a double click restores the default.
 
 One field is coloured by |F| (plasma; the scale is about the 95th percentile of |F| in view, so a singularity
 doesn't wash it out). Several fields each get their own colour, and in 2D they sit side by side in each cell.

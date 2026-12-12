@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ModeKey } from './modes';
 import { curveNameSequence, definedNames, upgradeOpLatex } from './math/compile';
 import { nablaWords } from '../../shared/latex';
+import { perspectiveOf } from '../../shared/plot3d/fov';
 
 // tMin/tMax: a curve's own parameter interval; null or absent = the default (settings.tMin/tMax).
 export type Row = {
@@ -41,6 +42,8 @@ export type Settings = {
   wRange: number;
   /** 2D views: a polar grid with r and θ readouts instead of the square one. */
   polar: boolean;
+  /** 3D modes: orthographic (0) to perspective (1), see shared/plot3d/Projection.tsx. */
+  perspective: number;
   /** The built-in constants turned off (shared/constants.ts): their letters are names of the user's own. */
   constantsOff: string[];
 };
@@ -90,11 +93,14 @@ function withTrailing(rows: Row[]): Row[] {
   return !last || last.latex.trim() ? [...rows, row()] : rows;
 }
 
+/** The 3D modes' look before the slider: a field of view of 36°. */
+export const PERSPECTIVE_DEFAULT = perspectiveOf(36);
+
 export const DEFAULT_SETTINGS: Settings = {
   range: 3, maxHeight: 6, resolution: 140, contours: false, grid: true, zoomHeight: true, colorAuto: true,
   arrowDensity: 24, arrowScale: false, polya: false, vectorStyle: 'arrows', centerX: 0, centerY: 0,
   tMin: 0, tMax: 2 * Math.PI, paramOrder: 'txy', curveShadow: true, curveShadowX: true, curveShadowY: true,
-  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false,
+  numberStyle: 'point', curvesOff: {}, wCenterX: 0, wCenterY: 0, wRange: 3, constantsOff: [], polar: false, perspective: PERSPECTIVE_DEFAULT,
 };
 
 export const useStore = create<State>()(

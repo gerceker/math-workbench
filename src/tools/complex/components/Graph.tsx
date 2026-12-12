@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { ProjectionRig, ProjectionSlider } from '../../../shared/plot3d/Projection';
 import type Complex from 'complex.js';
-import { useStore, type Settings } from '../store';
+import { PERSPECTIVE_DEFAULT, useStore, type Settings } from '../store';
 import { useTheme } from '../../../shared/theme';
 import { MODES, divergingCss, sequentialCss, type Mode } from '../modes';
 import { SCENE, type ScenePalette } from '../theme';
@@ -334,6 +335,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
           {/* Surfaces slide through the box instead (right drag, see above); curves keep the camera pan. */}
           <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={curveMode} />
           <ThreeHandle into={three} />
+          <ProjectionRig t={settings.perspective} />
           {curveMode ? (
             // (t, x, y): look more from the side so t runs left to right across the screen.
             <CameraRig
@@ -375,7 +377,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
           : mode.kind === 'vector'
           ? `colour |w| 0–${fmtNum(colorMax)}${settings.polya ? ' · Pólya field' : ''}${settings.vectorStyle !== 'arrows' && plots.length > 1 ? ` · ${settings.vectorStyle === 'flow' ? 'flow' : 'lines'} of line ${plots[0].line}` : ''}`
           : `${mode.signed ? `|${mode.heightLabel}|` : mode.heightLabel} ≤ ${fmtNum(settings.maxHeight)}`}
-      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} of={plotName(plots[0]?.label ?? 'w')} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}</div>}
+      </div>{mode.kind === 'vector' && <><VectorStyleSwitch /><OperatorPalette ops={typedOps} of={plotName(plots[0]?.label ?? 'w')} /></>}{(domainMode || mode.kind === 'vector') && <><CurvesButton /><DrawButton /></>}{mode.kind === 'vector' && <DropPointsButton className="draw-btn drop-btn" label="Drop points" onOn={() => useStore.getState().setDrawing(false)} />}{mode.kind === 'surface' && <ProjectionSlider value={settings.perspective} defaultValue={PERSPECTIVE_DEFAULT} onChange={(perspective) => useStore.getState().setSettings({ perspective })} />}</div>}
 
       <div className="legend">
         {curveMode || planeMode || realMode || zwMode ? (
@@ -646,6 +648,7 @@ function ParamBar({ variant }: { variant: 'curve' | 'plane' | 'zw' }) {
         {variant === 'zw' ? null
           : plane ? `centre ${fmtComplex({ re: s.centerX, im: s.centerY } as Complex)} · ±${fmtNum(s.range)}` : `|Re|, |Im| ≤ ${fmtNum(s.range)}`}
       </span>
+      {!plane && <ProjectionSlider className="flat" value={s.perspective} defaultValue={PERSPECTIVE_DEFAULT} onChange={(perspective) => set({ perspective })} />}
     </div>
   );
 }

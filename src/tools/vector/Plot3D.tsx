@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
+import { ProjectionRig } from '../../shared/plot3d/Projection';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
@@ -158,6 +159,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         <Labels items={labels} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.12} enableZoom={false} enablePan={false} />
         <WindowControls />
+        <ProjectionRig t={settings.perspective} />
       </Canvas>
 
       <div className="vf-legend">
