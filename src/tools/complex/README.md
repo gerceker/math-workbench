@@ -178,6 +178,7 @@ grid between Cartesian (squares) and polar (circles |z| = const, rays every 15°
 probe also shows |z| and arg z of the point (r and θ in Real mode), and arg w in z → w. In the 3D modes the
 complex plane under the surfaces (and of Parametric mode) gets circles around 0 and rays, with θ near its edge.
 The setting is saved, and is the same in 2D and 3D.
+The axes of the 3D modes are thick lines in a light grey, as in the vector field tool.
 
 A line of the list is moved up or down by dragging its number (01, 02, …); the empty line at the end stays last.
 

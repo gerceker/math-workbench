@@ -10,6 +10,8 @@ export type ScenePalette = {
   gridMajor: string;
   frame: string;
   axis: string;
+  /** The axes of the 3D views: thick lines (Line2), so a lighter grey than the 2D axes. */
+  axis3d: string;
   riser: string;
   marker: string;
   groundLight: string; // hemisphere light from below
@@ -24,6 +26,7 @@ export const SCENE: Record<ThemeKey, ScenePalette> = {
     gridMajor: '#d6dae2',
     frame: '#d3d8e0',
     axis: '#4a5163',
+    axis3d: '#7c8496',
     riser: '#b6bcc8',
     marker: '#1b1f2a',
     groundLight: '#8a90a0',
@@ -36,6 +39,7 @@ export const SCENE: Record<ThemeKey, ScenePalette> = {
     gridMajor: '#222a3a',
     frame: '#1f2635',
     axis: '#6b7590',
+    axis3d: '#8a93a9',
     riser: '#3a4256',
     marker: '#ffffff',
     groundLight: '#30364a',

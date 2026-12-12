@@ -2,7 +2,7 @@ import { CoordSwitch } from '../../../shared/plot2d/CoordSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Line, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { ProjectionRig, ProjectionSlider } from '../../../shared/plot3d/Projection';
 import { ViewSettingsButton } from '../../../shared/ViewSettings';
@@ -748,6 +748,13 @@ function niceStep(range: number) {
 }
 const tidy = (t: number) => +t.toFixed(10);
 
+/** Flat x, y, z, … as points for drei's Line (segments: each two a piece). */
+function pairs(flat: number[]): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let i = 0; i + 2 < flat.length; i += 3) out.push([flat[i], flat[i + 1], flat[i + 2]]);
+  return out;
+}
+
 function lines(points: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
@@ -818,14 +825,14 @@ function Axes({ settings, mode, pal }: { settings: Settings; mode: Mode; pal: Sc
       minor: lines(minorPts),
       major: lines(majorPts),
       frame: new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * R, 2 * R, H - zMin)),
-      axes: lines([x0, ay, z0, x1, ay, z0, ax, y0, z0, ax, y1, z0, ax, ay, zMin, ax, ay, H, ...tickMarks]),
+      axes: pairs([x0, ay, z0, x1, ay, z0, ax, y0, z0, ax, y1, z0, ax, ay, zMin, ax, ay, H, ...tickMarks]),
       riser: lines([x0, y0, zMin, x0, y0, H]),
       ticks,
     };
   }, [R, H, cx, cy, z0, zMin, mode.heightLabel, polar]);
 
   useEffect(() => () => {
-    data.minor.dispose(); data.major.dispose(); data.frame.dispose(); data.axes.dispose(); data.riser.dispose();
+    data.minor.dispose(); data.major.dispose(); data.frame.dispose(); data.riser.dispose();
   }, [data]);
 
   return (
@@ -837,7 +844,8 @@ function Axes({ settings, mode, pal }: { settings: Settings; mode: Mode; pal: Sc
           <lineSegments geometry={data.frame} position={[cx, cy, (H + zMin) / 2]}><lineBasicMaterial color={pal.frame} /></lineSegments>
         </>
       )}
-      <lineSegments geometry={data.axes}><lineBasicMaterial color={pal.axis} /></lineSegments>
+      {/* Thick (Line2), as in the vector field tool; the surfaces still hide what is behind them. */}
+      <Line points={data.axes} segments color={pal.axis3d} lineWidth={3} />
       <lineSegments geometry={data.riser}><lineBasicMaterial color={pal.riser} /></lineSegments>
       <Labels items={data.ticks} />
     </group>

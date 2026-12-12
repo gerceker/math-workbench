@@ -159,7 +159,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         <ambientLight intensity={0.85} />
         <directionalLight position={[4, -6, 9]} intensity={1.7} />
         <directionalLight position={[-6, 5, -3]} intensity={0.45} />
-        <Frame origin={[-cx / k, -cy / k, -cz / k]} step={tickStep(R) / k} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} polar={!!settings.polar} />
+        <Frame origin={[-cx / k, -cy / k, -cz / k]} step={tickStep(R) / k} color={C.frame} axis={C.axis3d} grid={C.gridMajor} box={settings.grid} polar={!!settings.polar} />
         {flow
           ? fields[0] && (fields[0].dim === 3 || z0 !== null) && (
             <Flow3D

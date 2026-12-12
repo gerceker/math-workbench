@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { Line } from '@react-three/drei';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -199,6 +200,13 @@ function tTicks(tMin: number, tMax: number): { t: number; text: string }[] {
   return out;
 }
 
+/** Flat x, y, z, … as points for drei's Line (segments: each two a piece). */
+function pairs(flat: number[]): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let i = 0; i + 2 < flat.length; i += 3) out.push([flat[i], flat[i + 1], flat[i + 2]]);
+  return out;
+}
+
 function segs(points: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
@@ -279,7 +287,7 @@ function CurveAxes({ view, grid, polar, pal, wallX, wallY }: {
     axes.push(...tickMarks);
 
     return {
-      minor: segs(minorPts), major: segs(majorPts), axes: segs(axes),
+      minor: segs(minorPts), major: segs(majorPts), axes: pairs(axes),
       wallX: segs(wallXPts), wallY: segs(wallYPts),
       frame: new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)),
       ticks, order,
@@ -287,7 +295,7 @@ function CurveAxes({ view, grid, polar, pal, wallX, wallY }: {
   }, [view, polar]);
 
   useEffect(() => () => {
-    data.minor.dispose(); data.major.dispose(); data.axes.dispose(); data.frame.dispose();
+    data.minor.dispose(); data.major.dispose(); data.frame.dispose();
     data.wallX.dispose(); data.wallY.dispose();
   }, [data]);
 
@@ -302,7 +310,8 @@ function CurveAxes({ view, grid, polar, pal, wallX, wallY }: {
           {wallY && <lineSegments geometry={data.wallY}><lineBasicMaterial color={pal.gridMinor} /></lineSegments>}
         </>
       )}
-      <lineSegments geometry={data.axes}><lineBasicMaterial color={pal.axis} /></lineSegments>
+      {/* Thick (Line2), as in the other 3D views. */}
+      <Line points={data.axes} segments color={pal.axis3d} lineWidth={3} />
       <Labels items={data.ticks} />
     </group>
   );
