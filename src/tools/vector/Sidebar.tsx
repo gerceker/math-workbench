@@ -31,7 +31,11 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
   // Divergence and curl: typed as words, written with del.
   div: '\\nabla\\cdot',
   curl: '\\nabla\\times',
+  // ∂ is typed del and taken from the suggestion, as Greek letters are (SUGGEST), not spelled out.
+  partial: null,
 };
+/** Words offered in the bubble like Greek letters: del → ∂ (Enter takes it). */
+const SUGGEST = { del: { latex: '\\partial', glyph: '∂' } };
 
 /** The expression list: one field, value or function per line. */
 export function Sidebar({ results, colorOf, single }: { results: LineResult[]; colorOf: Record<string, string>; single: boolean }) {
@@ -93,7 +97,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
           <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow, or a point; drag its tip in 2D) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>a · b</code> dot product (type <code>*</code>) · <code>a × b</code> cross product (type <code>cross</code>) · <code>r = a + t b</code> a line</dd>
-          <dt>Partials</dt><dd><code>∂f/∂x</code> (type <code>partial/partial x</code>) · <code>∂/∂x (x²y)</code> · <code>∂²f/∂x∂y</code> · of a field <code>G = ∂F/∂x</code> a field · <code>F = (∂f/∂x, ∂f/∂y)</code> a gradient · <code>∂f/∂x(1, 2)</code> at a point</dd>
+          <dt>Partials</dt><dd><code>∂f/∂x</code> (type <code>del</code>, Enter takes ∂, then <code>/</code>) · <code>∂/∂x (x²y)</code> · <code>∂²f/∂x∂y</code> · of a field <code>G = ∂F/∂x</code> a field · <code>F = (∂f/∂x, ∂f/∂y)</code> a gradient · <code>∂f/∂x(1, 2)</code> at a point</dd>
           <dt>Names</dt><dd><code>a = 2</code> (a slider) · <code>r = √(x²+y²)</code> · <code>g(x, y) = x y</code>, then <code>F = (g(x, y), 1)</code></dd>
           <dt>Also</dt><dd><code>F = a(−y, x)</code> · <code>\vec F</code>, <code>F_1</code> · <code>i</code>, <code>j</code>, <code>k</code> turn into the unit vectors î, ĵ, k̂ as you type · <code>sin, cos, exp, ln, √, |x|, Γ, erf, erfc, x!, γ, atan2, max, min</code> (all under <strong>ƒ Functions</strong>)</dd>
         </dl>
@@ -171,6 +175,7 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
           caretKey={caretKey}
           caretShift={caretShift}
           keyInsert={unitForKey}
+          suggest={SUGGEST}
           onChange={(l) => setLatex(row.id, l)}
           onFocus={() => setFocus(row.id)}
           onBlur={() => {

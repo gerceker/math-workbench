@@ -33,6 +33,9 @@ type Props = {
   /** The tool's own words that turn into commands (cross → ×); null turns one off. Read when the
    *  field is created. */
   shortcuts?: Record<string, Shortcut>;
+  /** Words of the tool's own offered in the bubble as Greek letters are (del → ∂): what each becomes
+   *  and how the bubble draws it. Read when the field is created. */
+  suggest?: Record<string, { latex: string; glyph: string }>;
   /** Commands of the tool's own, \\name -> how it is drawn. Each is one symbol in the line (the
    *  caret steps over it) and stays \\name in the value. Read when the field is created. */
   macros?: Record<string, string>;
@@ -173,7 +176,8 @@ export function MathInput(props: Props) {
     if (!mf) return;
     setSuggestion(null);
     mf.selection = { ranges: [[sug.start, sug.end]], direction: 'forward' };
-    mf.insert(`\\${sug.word}`, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
+    const latex = cb.current.suggest?.[sug.word]?.latex ?? `\\${sug.word}`;
+    mf.insert(latex, { format: 'latex', insertionMode: 'replaceSelection', selectionMode: 'after' });
     cb.current.onChange(mf.value);
   };
   const acceptRef = useRef(accept);
@@ -189,7 +193,7 @@ export function MathInput(props: Props) {
     mf.addEventListener('input', () => cb.current.onChange(mf.value));
     mf.addEventListener('focus', () => { lastFocused = cb.current.id; cb.current.onFocus(); });
     mf.addEventListener('blur', () => { setSuggestion(null); cb.current.onBlur(); });
-    const greek = new Set(greekWords(cb.current.shortcuts));
+    const greek = new Set([...greekWords(cb.current.shortcuts), ...Object.keys(cb.current.suggest ?? {})]);
     let dismissed = ''; // the line and caret where Esc turned the suggestion down
     const suggest = () => {
       const found = greekBefore(mf, greek);
@@ -366,11 +370,11 @@ export function MathInput(props: Props) {
           type="button"
           className={`math-suggest${suggestion.above ? ' is-above' : ''}`}
           style={{ left: suggestion.x, top: suggestion.y }}
-          title={`\\${suggestion.word}`}
+          title={props.suggest?.[suggestion.word]?.latex ?? `\\${suggestion.word}`}
           // mousedown, so the line keeps the focus (a click would blur it first and close the bubble).
           onMouseDown={(e) => { e.preventDefault(); accept(suggestion); }}
         >
-          <span className="math-suggest-glyph">{GREEK[suggestion.word]}</span>
+          <span className="math-suggest-glyph">{props.suggest?.[suggestion.word]?.glyph ?? GREEK[suggestion.word]}</span>
           <span className="math-suggest-enter" aria-label="Enter">⏎</span>
         </button>,
         document.body

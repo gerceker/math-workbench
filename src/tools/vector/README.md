@@ -76,7 +76,8 @@ with the word still reads) works the field out numerically at every point:
   the box can be looked through (a 2D field's: one layer at z = 0). `∇×F` is a new field, drawn with arrows
   like any other, and a named one (`G = ∇×F`) can be used in other lines.
 
-**Partial derivatives** are written with ∂ (type the word partial, or pick them from the Functions panel):
+**Partial derivatives** are written with ∂ (type del: ∂ is offered beside it as Greek letters are, and Enter
+takes it; then / for the fraction; or pick them from the Functions panel):
 `∂f/∂x` of a name, `∂/∂x (x²y)` of what follows (as `d/dx` reads: `∂/∂x x²y` too, up to a + or −), `∂_x f`, and
 higher orders `∂²f/∂x²`, `∂²f/∂x∂y`, `∂³f/∂x²∂z` (up to the third). Of a number they give a number at each point,
 to use in fields, `F = (∂f/∂x, ∂f/∂y)` (the gradient of f), or to name, `h = ∂f/∂x`; of a vector they give a vector,

@@ -33,17 +33,11 @@ for (const c of 'ijk') {
  *  caret, `prev` the last thing before the caret in its own group ('' at the start of one), `value`
  *  the whole line. Returns what to insert: î, ĵ, k̂, the plain letter (first in a subscript, power or
  *  denominator: F_i, e^{i…}, an index), or null to type the key as usual. */
-/** Words of the tool typed as letters that have an i, j or k in them, turned into a symbol when complete. */
-const SPELLED = ['partial'];
-
 export function unitForKey(key: string, prefix: string, prev: string, value: string): string | null {
   if (!/^[ijk]$/.test(key)) return null;
   const clean = (t: string) => t.replace(/\\placeholder\{\}/g, '').replace(/\s+/g, '');
   const p = clean(prefix), b = clean(prev), v = clean(value);
   const last = /(\\[a-zA-Z]+|\\.|\S)$/.exec(p)?.[1] ?? '';
-  // Spelling a word with i, j or k in it (partial: the t before the i would make it t î).
-  const run = /(?:^|[^a-zA-Z\\])([a-zA-Z]+)$/.exec(p)?.[1];
-  if (run && SPELLED.some((w) => w.startsWith(run + key))) return null;
   // At the start of a group that is not a bracket: just after F in F_{…} (the rest of the line starts
   // with the script), or inside a structure the text before the caret is cut from (a denominator).
   if (b === '' && p !== '' && (/^[_^]/.test(v.slice(p.length)) || !v.startsWith(p))) return /^[)\]}]$/.test(last) ? HAT(key) : key;
