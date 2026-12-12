@@ -4,6 +4,7 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { polarGrid } from '../../../shared/polarGrid';
 import type Complex from 'complex.js';
 import type { ParamOrder, Settings } from '../store';
 import type { ScenePalette } from '../theme';
@@ -60,7 +61,7 @@ export function ParametricScene({ curves, settings, pal, onProbe }: {
 
   return (
     <group>
-      <CurveAxes view={view} grid={settings.grid} pal={pal} wallX={settings.curveShadowX} wallY={settings.curveShadowY} />
+      <CurveAxes view={view} grid={settings.grid} polar={!!settings.polar} pal={pal} wallX={settings.curveShadowX} wallY={settings.curveShadowY} />
       {curves.map((c) => (
         <Curve
           key={c.key} curve={c} view={view} clip={clip} onProbe={onProbe}
@@ -204,8 +205,8 @@ function segs(points: number[]) {
   return g;
 }
 
-function CurveAxes({ view, grid, pal, wallX, wallY }: {
-  view: View; grid: boolean; pal: ScenePalette; wallX: boolean; wallY: boolean;
+function CurveAxes({ view, grid, polar, pal, wallX, wallY }: {
+  view: View; grid: boolean; polar: boolean; pal: ScenePalette; wallX: boolean; wallY: boolean;
 }) {
   const data = useMemo(() => {
     const { R, P, tw, tMin, tMax, order, xWallIm, yWallRe } = view;
@@ -215,14 +216,23 @@ function CurveAxes({ view, grid, pal, wallX, wallY }: {
     // Grid of the complex plane.
     const { step, minor } = niceStep(R);
     const minorPts: number[] = [], majorPts: number[] = [];
-    for (let k = Math.ceil(-R / minor); k * minor <= R + 1e-9; k++) {
-      const g = k * minor;
-      const arr = Math.abs(g / step - Math.round(g / step)) < 1e-6 ? majorPts : minorPts;
-      push(arr, P(g, -R, base), P(g, R, base));
-      push(arr, P(-R, g, base), P(R, g, base));
+    const ticks: LabelItem[] = [];
+    if (polar) {
+      // Circles around 0 and rays, with θ near the edge of the plane.
+      const pg = polarGrid({ u0: -R, u1: R, v0: -R, v1: R }, 0, 0, step, minor);
+      for (const [from, to] of [[pg.minor, minorPts], [pg.major, majorPts]] as const) {
+        for (let i = 0; i < from.length; i += 4) push(to, P(from[i], from[i + 1], base), P(from[i + 2], from[i + 3], base));
+      }
+      for (const l of pg.labels) ticks.push({ p: P(l.u, l.v, base), text: l.text, cls: 'theta-label' });
+    } else {
+      for (let k = Math.ceil(-R / minor); k * minor <= R + 1e-9; k++) {
+        const g = k * minor;
+        const arr = Math.abs(g / step - Math.round(g / step)) < 1e-6 ? majorPts : minorPts;
+        push(arr, P(g, -R, base), P(g, R, base));
+        push(arr, P(-R, g, base), P(R, g, base));
+      }
     }
 
-    const ticks: LabelItem[] = [];
     const off = R * 0.07;
     const tickMarks: number[] = [];
     for (let k = Math.ceil(-R / step); k * step <= R + 1e-9; k++) {
@@ -274,7 +284,7 @@ function CurveAxes({ view, grid, pal, wallX, wallY }: {
       frame: new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)),
       ticks, order,
     };
-  }, [view]);
+  }, [view, polar]);
 
   useEffect(() => () => {
     data.minor.dispose(); data.major.dispose(); data.axes.dispose(); data.frame.dispose();

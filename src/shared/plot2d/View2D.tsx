@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RAY_MAJOR, RAY_MINOR, angleLabel } from '../polarGrid';
 import { useTheme } from '../theme';
 import { SCENE, type ScenePalette } from '../palette';
 import { fmtNum } from '../format';
@@ -289,8 +290,6 @@ function radiusSpan(v: View2D) {
   return { rMin: Math.hypot(dx, dy), rMax };
 }
 
-const RAY_MINOR = Math.PI / 12, RAY_MAJOR = Math.PI / 6; // rays every 15°, stronger every 30°
-
 /** Polar grid: circles r = const (minor and major, as the square grid's lines) and rays θ = const. */
 function drawPolarGrid(g: CanvasRenderingContext2D, v: View2D, step: number, minor: number) {
   const { rMin, rMax } = radiusSpan(v);
@@ -317,14 +316,6 @@ function drawPolarGrid(g: CanvasRenderingContext2D, v: View2D, step: number, min
     }
     g.stroke();
   }
-}
-
-/** θ as a multiple of π: π/6, 2π/3, … (θ in [0, 2π), a multiple of π/6). */
-function angleLabel(k: number) {
-  if (k === 0) return '0';
-  const d = 6, gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-  const q = gcd(k, d), n = k / q, m = d / q;
-  return `${n === 1 ? '' : n}π${m === 1 ? '' : `/${m}`}`;
 }
 
 /** Polar labels: r at each major circle along one ray (θ = 0 when 0 is in view, else the ray through

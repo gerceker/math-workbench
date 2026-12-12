@@ -6,6 +6,7 @@ import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { ProjectionRig, ProjectionSlider } from '../../../shared/plot3d/Projection';
 import { ViewSettingsButton } from '../../../shared/ViewSettings';
+import { polarGrid } from '../../../shared/polarGrid';
 import { GraphSettings } from './SettingsPanel';
 import type Complex from 'complex.js';
 import { PERSPECTIVE_DEFAULT, useStore, type Settings } from '../store';
@@ -366,7 +367,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
         <button title="Reset view and domain" onClick={resetView}>
           <Icon d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
         </button>
-        {is2D && <CoordSwitch polar={!!settings.polar} onChange={(polar) => useStore.getState().setSettings({ polar })} />}
+        <CoordSwitch polar={!!settings.polar} onChange={(polar) => useStore.getState().setSettings({ polar })} />
       </div>
 
       {curveMode || planeMode || zwMode ? <ParamBar variant={zwMode ? 'zw' : planeMode ? 'plane' : 'curve'} /> : <div className="badge-row"><div className="domain-badge">
@@ -755,6 +756,7 @@ function lines(points: number[]) {
 
 function Axes({ settings, mode, pal }: { settings: Settings; mode: Mode; pal: ScenePalette }) {
   const { range: R, maxHeight: H, grid, centerX: cx, centerY: cy } = settings;
+  const polar = !!settings.polar;
   const signed = mode.signed;
   // The complex plane (grid, Re/Im axes, their numbers) is always at height 0; in signed
   // modes the box extends below it down to zMin = −cap. The box covers centre ± R; the Re and
@@ -769,15 +771,24 @@ function Axes({ settings, mode, pal }: { settings: Settings; mode: Mode; pal: Sc
     const { step, minor } = niceStep(R);
     const isMajor = (t: number) => Math.abs(t / step - Math.round(t / step)) < 1e-6;
     const minorPts: number[] = [], majorPts: number[] = [];
-    for (let k = Math.ceil(x0 / minor); k * minor <= x1 + 1e-9 * R; k++) {
-      const t = k * minor;
-      (isMajor(t) ? majorPts : minorPts).push(t, y0, z0, t, y1, z0);
-    }
-    for (let k = Math.ceil(y0 / minor); k * minor <= y1 + 1e-9 * R; k++) {
-      const t = k * minor;
-      (isMajor(t) ? majorPts : minorPts).push(x0, t, z0, x1, t, z0);
-    }
     const ticks: LabelItem[] = [];
+    if (polar) {
+      // Circles around 0 and rays, with θ near the box's edge.
+      const pg = polarGrid({ u0: x0, u1: x1, v0: y0, v1: y1 }, 0, 0, step, minor);
+      for (const [from, to] of [[pg.minor, minorPts], [pg.major, majorPts]] as const) {
+        for (let i = 0; i < from.length; i += 4) to.push(from[i], from[i + 1], z0, from[i + 2], from[i + 3], z0);
+      }
+      for (const l of pg.labels) ticks.push({ p: [l.u, l.v, z0], text: l.text, cls: 'theta-label' });
+    } else {
+      for (let k = Math.ceil(x0 / minor); k * minor <= x1 + 1e-9 * R; k++) {
+        const t = k * minor;
+        (isMajor(t) ? majorPts : minorPts).push(t, y0, z0, t, y1, z0);
+      }
+      for (let k = Math.ceil(y0 / minor); k * minor <= y1 + 1e-9 * R; k++) {
+        const t = k * minor;
+        (isMajor(t) ? majorPts : minorPts).push(x0, t, z0, x1, t, z0);
+      }
+    }
     const off = R * 0.06;
     // Numbers sit on the Re and Im axes (on the side facing the default camera), each with
     // a short tick mark across the axis.
@@ -811,7 +822,7 @@ function Axes({ settings, mode, pal }: { settings: Settings; mode: Mode; pal: Sc
       riser: lines([x0, y0, zMin, x0, y0, H]),
       ticks,
     };
-  }, [R, H, cx, cy, z0, zMin, mode.heightLabel]);
+  }, [R, H, cx, cy, z0, zMin, mode.heightLabel, polar]);
 
   useEffect(() => () => {
     data.minor.dispose(); data.major.dispose(); data.frame.dispose(); data.axes.dispose(); data.riser.dispose();

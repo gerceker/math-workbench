@@ -138,7 +138,8 @@ A line is moved up or down the list by dragging its number (01, 02, …); the em
   pointer. Hovering shows F, |F|, ∇·F and ∇×F (the scalar ∂v/∂x − ∂u/∂y) of each field at the pointer. A 3D field
   is shown on the plane z = c (the **z =** box). The two buttons under the zoom buttons switch the grid between
   Cartesian (squares, x and y numbers) and polar (circles r = const and rays every 15°, with r and θ labels); in
-  polar the probe also shows r and θ of the pointer. Fields are still written in x and y.
+  polar the probe also shows r and θ of the pointer. Fields are still written in x and y. The same buttons in 3D
+  put circles and rays on the box's floor, around the point under the z axis.
 - **3D**: arrows filling a box (a 2D field: on the plane z = 0), or **Flow**: particles with trails moving
   through the box. The box is a window onto space showing centre ± R on each axis: it keeps its size on screen,
   and scrolling (or pinching, or the +/− buttons) changes R, so zooming out brings more of the field in.

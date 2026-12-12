@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import { ProjectionRig } from '../../shared/plot3d/Projection';
+import { polarGrid } from '../../shared/polarGrid';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useStore } from './store';
 import { useTheme } from '../../shared/theme';
@@ -139,7 +140,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
         <ambientLight intensity={0.85} />
         <directionalLight position={[4, -6, 9]} intensity={1.7} />
         <directionalLight position={[-6, 5, -3]} intensity={0.45} />
-        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} />
+        <Frame origin={[-cx / k, -cy / k, -cz / k]} color={C.frame} axis={C.axis} grid={C.gridMajor} box={settings.grid} polar={!!settings.polar} />
         {flow
           ? fields[0] && (fields[0].dim === 3 || z0 !== null) && (
             <Flow3D
@@ -198,7 +199,7 @@ export function Plot3D({ fields, curves, vectors, heats }: { fields: FieldItem[]
 
 /** The box's edges, the parts of the axes inside it and a grid on the floor (scene units); without
  *  `box` (Grid & frame off), the axes only. */
-function Frame({ origin, color, axis, grid, box }: { origin: [number, number, number]; color: string; axis: string; grid: string; box: boolean }) {
+function Frame({ origin, color, axis, grid, box, polar }: { origin: [number, number, number]; color: string; axis: string; grid: string; box: boolean; polar: boolean }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * S, 2 * S, 2 * S)), []);
   const [ox, oy, oz] = origin;
   const axes = useMemo(() => {
@@ -211,18 +212,27 @@ function Frame({ origin, color, axis, grid, box }: { origin: [number, number, nu
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
   }, [ox, oy, oz]);
+  // The floor: an 8 × 8 grid, or (polar) circles a cell apart around the point under the z axis, and rays.
   const floor = useMemo(() => {
     const p: number[] = [];
     const n = 8;
-    for (let i = 0; i <= n; i++) {
-      const t = -S + (2 * S * i) / n;
-      p.push(t, -S, -S, t, S, -S, -S, t, -S, S, t, -S);
+    if (polar) {
+      const pg = polarGrid({ u0: -S, u1: S, v0: -S, v1: S }, ox, oy, (2 * S) / n, (2 * S) / n);
+      for (const seg of [pg.major, pg.minor]) {
+        for (let i = 0; i < seg.length; i += 4) p.push(seg[i], seg[i + 1], -S, seg[i + 2], seg[i + 3], -S);
+      }
+    } else {
+      for (let i = 0; i <= n; i++) {
+        const t = -S + (2 * S * i) / n;
+        p.push(t, -S, -S, t, S, -S, -S, t, -S, S, t, -S);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     return g;
-  }, []);
+  }, [polar, ox, oy]);
   useEffect(() => () => axes.dispose(), [axes]);
+  useEffect(() => () => floor.dispose(), [floor]);
   return (
     <group>
       {box && <lineSegments geometry={floor}><lineBasicMaterial color={grid} /></lineSegments>}
