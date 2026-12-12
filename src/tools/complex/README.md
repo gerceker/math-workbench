@@ -222,7 +222,7 @@ Below 760 px wide the layout changes (the `@media (max-width: 760px)` block in `
 | `graph/RealPlot2D.tsx` | Real mode: graphs y = f(x), x = f(y); drawGraphs, also used by the Plane, Domain and Vector modes |
 | `graph/PlanePlot2D.tsx` | Plane mode: curves z(t) and numbers as points or vectors |
 | `graph/ZWPlot2D.tsx` | z → w mode: curves in the z plane and their images in the w plane |
-| `graph/drawCurve.ts`, `math/fourierFit.ts` | Draw mode: freehand strokes fitted as Fourier / cosine series |
+| `graph/drawCurve.ts` | Draw mode: freehand strokes fitted as Fourier / cosine series (`shared/plot2d/fourierFit.ts`, `drawCurve.ts`, `DrawButton.tsx`, shared with the vector tool) |
 | `components/ColorMenu.tsx` | The colour menu of a line's swatch: preset colours, a picker, Auto, show/hide |
 | `recovery.tsx` | Recovery: a screen after a visit that froze or crashed while loading, a banner after a long freeze or an error (hide all lines / clear saved data / reload) |
 | `graph/Parametric3D.tsx` | Parametric mode: 3D curves, their shadows and axes |

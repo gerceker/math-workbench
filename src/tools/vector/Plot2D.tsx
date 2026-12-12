@@ -17,6 +17,8 @@ import { probeLatex } from './math/drag';
 import { drawHeat } from '../../shared/plot2d/heat';
 import { divergingCss } from '../../shared/colormaps';
 import { curveArrow, sampleCurve } from './curves';
+import { useCurveDrawing } from '../../shared/plot2d/drawCurve';
+import { fitCurve } from '../../shared/plot2d/fourierFit';
 
 type Probe = { x: number; y: number } | null;
 
@@ -46,6 +48,12 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
   const lut = SEQUENTIAL_LUT[theme];
   const host = useRef<HTMLDivElement>(null);
   const [probe, setProbe] = useState<Probe>(null);
+  // Draw mode: a stroke on the plane becomes a curve (x(t), y(t)) in sines and cosines of t.
+  const drawingOn = useStore((s) => s.drawing);
+  const draw = useCurveDrawing(drawingOn, (pts, scale) => {
+    const fit = fitCurve(pts, scale, 'xy');
+    if (fit) useStore.getState().addCurve(fit.latex, fit.tMin, fit.tMax);
+  });
   const [H, setH] = useState(1);
   // div(F) or curl(F): the first one shown is a heat map under the field. Over it the arrows (or
   // streamlines) of a lone field are drawn in one plain colour, so the two colour scales don't mix.
@@ -133,7 +141,7 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
         real
         names={['x', 'y']}
         marker={probe}
-        deps={[fields, curves, vectors, heat, probes, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax]}
+        deps={[fields, curves, vectors, heat, probes, settings.vectorStyle, lut, settings.style2d, settings.scaled, settings.density2d, z0, version, settings.colorAuto, settings.colorMax, draw.version]}
         drawUnder={(g, v) => {
           if (heat) {
             const hs = drawHeat(g, v, heat.scalar, z0, flow ? 0.55 : 0.8);
@@ -198,8 +206,8 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes }: { 
             }
           });
         }}
-        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); }}
-        grab={(sx, sy, v, hover) => tracerGrab(sx, sy, v, hover) ?? grabProbe(probes, sx, sy, v, (p) => p.movable, (p, x, y, view) => {
+        drawOver={(g, v) => { drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); draw.paint(g, v); }}
+        grab={(sx, sy, v, hover) => draw.grab(sx, sy, v, hover) ?? tracerGrab(sx, sy, v, hover) ?? grabProbe(probes, sx, sy, v, (p) => p.movable, (p, x, y, view) => {
           // Dragging a probe rewrites the point of its line; off the plane removes the line.
           const { rows, setLatex } = useStore.getState();
           const latex = rows.find((r) => r.id === p.row)?.latex;

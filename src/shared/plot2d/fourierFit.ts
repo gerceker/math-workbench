@@ -1,6 +1,6 @@
-// Turns a freehand stroke on the complex plane into a parametric curve z(t) by trigonometric
-// interpolation: z(t) = Σ c_k e^{ikt}, k = −N … N (a Fourier series, the natural form of a closed
-// curve in C). The stroke is resampled at equal arc length, its discrete Fourier transform is
+// Turns a freehand stroke on the plane into a parametric curve by trigonometric interpolation:
+// z(t) = Σ c_k e^{ikt}, k = −N … N (a Fourier series, the natural form of a closed curve in C), written
+// as z = … for the complex grapher or as (x(t), y(t)) with sines and cosines for the vector tool. The stroke is resampled at equal arc length, its discrete Fourier transform is
 // taken, and the smallest band of frequencies that stays within about a pixel and a half of the
 // stroke is kept.
 //
@@ -18,8 +18,11 @@ const CLOSE_PX = 24; // ends closer than this (and a long enough stroke) make a 
 
 export type FittedCurve = { latex: string; tMin: number; tMax: number; terms: number; closed: boolean };
 
+/** How the curve is written: z = Σ c_k e^{ikt} (complex), or (x(t), y(t)) in cos kt and sin kt (xy). */
+export type CurveForm = 'complex' | 'xy';
+
 /** Fits a stroke given in data coordinates; scale = pixels per data unit. Null if too short. */
-export function fitCurve(stroke: P[], scale: number): FittedCurve | null {
+export function fitCurve(stroke: P[], scale: number, form: CurveForm = 'complex'): FittedCurve | null {
   // Drop repeated points.
   const pts: P[] = [];
   for (const p of stroke) {
@@ -84,6 +87,7 @@ export function fitCurve(stroke: P[], scale: number): FittedCurve | null {
   const unit = Math.pow(10, Math.floor(Math.log10(0.25 / scale / Math.sqrt(terms.size))));
   const digits = Math.max(0, -Math.floor(Math.log10(unit) + 1e-9));
   const round = (v: number) => +(Math.round(v / unit) * unit).toFixed(digits) || 0;
+  if (form === 'xy') return xyCurve(terms, closed, round);
   const parts: string[] = [];
   if (closed) {
     const order = [...terms.keys()].sort((p, q) => Math.abs(p) - Math.abs(q) || q - p); // 0, 1, −1, 2, −2 …
@@ -103,6 +107,36 @@ export function fitCurve(stroke: P[], scale: number): FittedCurve | null {
   if (!parts.length) return null;
   const latex = 'z=' + parts.map((p, i) => (i === 0 || p.startsWith('-') ? p : '+' + p)).join('');
   return { latex, tMin: 0, tMax: closed ? 2 * Math.PI : Math.PI, terms: parts.length, closed };
+}
+
+/** The curve as (x(t), y(t)): z(t) = Σ c_k e^{ikt} taken apart into real and imaginary parts,
+ *  x = Σ (a_k cos kt + b_k sin kt), y likewise; an open stroke's series is even, cosines only. */
+function xyCurve(terms: Map<number, { re: number; im: number }>, closed: boolean, round: (v: number) => number): FittedCurve | null {
+  const zero = { re: 0, im: 0 };
+  const xs: string[] = [], ys: string[] = [];
+  const ks = [...terms.keys()].filter((k) => k >= 0).sort((p, q) => p - q);
+  for (const k of ks) {
+    const c = terms.get(k)!, d = terms.get(-k) ?? zero;
+    if (k === 0) { xs.push(realTerm(round(c.re), '')); ys.push(realTerm(round(c.im), '')); continue; }
+    const cos = `\\cos\\left(${k === 1 ? '' : k}t\\right)`, sin = `\\sin\\left(${k === 1 ? '' : k}t\\right)`;
+    if (!closed) { xs.push(realTerm(round(2 * c.re), cos)); ys.push(realTerm(round(2 * c.im), cos)); continue; }
+    xs.push(realTerm(round(c.re + d.re), cos), realTerm(round(d.im - c.im), sin));
+    ys.push(realTerm(round(c.im + d.im), cos), realTerm(round(c.re - d.re), sin));
+  }
+  const sum = (ps: string[]) => {
+    const kept = ps.filter(Boolean);
+    return kept.length ? kept.map((q, i) => (i === 0 || q.startsWith('-') ? q : '+' + q)).join('') : '0';
+  };
+  const x = sum(xs), y = sum(ys);
+  if (x === '0' && y === '0') return null;
+  return { latex: `\\left(${x},${y}\\right)`, tMin: 0, tMax: closed ? 2 * Math.PI : Math.PI, terms: xs.length + ys.length, closed };
+}
+
+/** a·f as LaTeX (f a cos or sin, '' for a constant), or '' when a = 0. */
+function realTerm(a: number, f: string): string {
+  if (a === 0) return '';
+  if (!f) return `${a}`;
+  return a === 1 ? f : a === -1 ? `-${f}` : `${a}${f}`;
 }
 
 /** c·cos(kt) as LaTeX, or '' when c = 0. */

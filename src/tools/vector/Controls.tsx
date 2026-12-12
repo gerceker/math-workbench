@@ -7,6 +7,8 @@ import { prettyName } from './math/compile';
 import type { FieldItem, ProbeItem } from './App';
 import { clamp3d } from './Plot3D';
 import { DropPointsButton } from '../../shared/plot2d/tracers';
+import { DrawButton } from '../../shared/plot2d/DrawButton';
+import { useEffect } from 'react';
 import { ViewSettingsButton } from '../../shared/ViewSettings';
 import { GraphSettings } from './SettingsPanel';
 
@@ -17,6 +19,10 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
   const reset = useStore((st) => st.resetView);
   const is2d = s.view === '2d';
   const slice = is2d && fields.some((f) => f.dim === 3);
+  const drawing = useStore((st) => st.drawing);
+  const setDrawing = useStore((st) => st.setDrawing);
+  // Drawing is on the plane of the 2D view: leaving it ends draw mode.
+  useEffect(() => { if (!is2d) setDrawing(false); }, [is2d, setDrawing]);
   const zoom = (k: number) => (is2d ? set({ range: s.range * k }) : set({ range3d: clamp3d(s.range3d * k) }));
 
   return (
@@ -62,7 +68,16 @@ export function Controls({ fields, vectors, probes }: { fields: FieldItem[]; vec
             ))}
           </div>
         )}
-        {is2d && <DropPointsButton className="vf-chip vf-drop" />}
+        {is2d && <DropPointsButton className="vf-chip vf-drop" onOn={() => setDrawing(false)} />}
+        {is2d && (
+          <DrawButton
+            drawing={drawing} setDrawing={setDrawing} className="vf-chip vf-draw" label="draw"
+            title={{
+              on: 'Drawing: drag on the plane to draw a curve; it becomes (x(t), y(t)) when you let go (click here or Esc to stop)',
+              off: 'Draw a curve on the plane with the mouse; it is turned into a parametric curve (x(t), y(t))',
+            }}
+          />
+        )}
         {is2d && fields[0] && (
           <OpPalette
             count={probes.length}

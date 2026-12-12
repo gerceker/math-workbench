@@ -1,3 +1,4 @@
+import { DrawButton as SharedDrawButton } from '../../../shared/plot2d/DrawButton';
 import { CoordSwitch } from '../../../shared/plot2d/CoordSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -16,7 +17,7 @@ import { SCENE, type ScenePalette } from '../theme';
 import { buildSurface } from '../graph/buildSurface';
 import { Labels, type LabelItem } from '../graph/Labels';
 import { VectorPlot2D } from '../graph/VectorPlot2D';
-import { DropPointsButton, useTracers } from '../../../shared/plot2d/tracers';
+import { DropPointsButton } from '../../../shared/plot2d/tracers';
 import { fmtOp, opLatex, opValue, type OpField, type OpItem } from '../graph/vectorOps';
 import { OpPalette } from '../../../shared/plot2d/OpPalette';
 import { plotName } from '../math/compile';
@@ -572,29 +573,14 @@ function CurvesButton() {
 function DrawButton() {
   const drawing = useStore((st) => st.drawing);
   const setDrawing = useStore((st) => st.setDrawing);
-  // Escape leaves draw mode (unless typing in a field, where Escape means something else).
-  useEffect(() => {
-    if (!drawing) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('math-field, input')) setDrawing(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drawing, setDrawing]);
   return (
-    <button
-      className={`draw-btn ${drawing ? 'on' : ''}`}
-      aria-pressed={drawing}
-      title={drawing
-        ? 'Drawing: drag on the z plane to draw a curve; it becomes z = Σ cₖ e^{ikt} when you let go (Esc to stop)'
-        : 'Draw a curve on the z plane with the mouse; it is turned into a parametric curve z(t)'}
-      onClick={() => { setDrawing(!drawing); if (!drawing) useTracers.getState().setDropping(false); }}
-    >
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-      </svg>
-      Draw
-    </button>
+    <SharedDrawButton
+      drawing={drawing} setDrawing={setDrawing} className="draw-btn"
+      title={{
+        on: 'Drawing: drag on the z plane to draw a curve; it becomes z = Σ cₖ e^{ikt} when you let go (Esc to stop)',
+        off: 'Draw a curve on the z plane with the mouse; it is turned into a parametric curve z(t)',
+      }}
+    />
   );
 }
 

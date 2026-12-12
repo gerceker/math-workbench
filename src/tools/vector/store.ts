@@ -68,6 +68,11 @@ type State = {
   remove: (id: string) => void;
   /** Adds a line at the end of the list (before the blank one), without moving the focus. */
   addLine: (latex: string) => void;
+  /** Adds a drawn curve, with its interval of t (kept as the default when it is the default). */
+  addCurve: (latex: string, tMin: number, tMax: number) => void;
+  /** 2D view: a drag on the plane draws a curve (see Plot2D). Not saved. */
+  drawing: boolean;
+  setDrawing: (on: boolean) => void;
   /** Moves line `from` to where line `to` is (a drag in the list). */
   moveRow: (from: string, to: string) => void;
   toggleHidden: (id: string) => void;
@@ -98,6 +103,14 @@ export const useStore = create<State>()(
       setLatex: (id, latex) => set((s) => ({ rows: withTrailing(s.rows.map((r) => (r.id === id ? { ...r, latex } : r))) })),
       addLine: (latex) =>
         set((s) => ({ rows: withTrailing([...s.rows.filter((r, i) => i < s.rows.length - 1 || r.latex.trim()), row(latex)]) })),
+      addCurve: (latex, tMin, tMax) =>
+        set((s) => {
+          const own = tMin !== s.settings.tMin || tMax !== s.settings.tMax;
+          const r = { ...row(latex), ...(own ? { tMin, tMax } : {}) };
+          return { rows: withTrailing([...s.rows.filter((x, i) => i < s.rows.length - 1 || x.latex.trim()), r]) };
+        }),
+      drawing: false,
+      setDrawing: (drawing) => set({ drawing }),
       insertAfter: (id, latex = '') => {
         const r = row(latex);
         set((s) => {

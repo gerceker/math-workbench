@@ -133,6 +133,13 @@ pointing the way t increases (the orientation line integrals will use); in 2D a 
 and in 3D it is cut where it leaves the box. A line `t = …` makes t a number instead. Sampling for drawing
 (and later integration) is in `curves.ts`.
 
+**draw** (2D view, the bar over the plot; click it again or Esc to stop), as in the complex grapher: a drag on
+the plane draws a stroke, and when you let go it becomes a curve line `(x(t), y(t))` in sines and cosines of t, the
+fewest terms that stay within a couple of pixels of the stroke. A stroke that ends near its start is a closed curve,
+once around for 0 ≤ t ≤ 2π; an open one runs over 0 ≤ t ≤ π, slowing to a stop at each end (cosines only). Drawing
+and dropping points both take the drag, so turning one on turns the other off. The fitting is shared with the
+complex grapher (`shared/plot2d/fourierFit.ts`), which writes the same curve as z = Σ cₖ e^{ikt}.
+
 An undefined name gets a **Define** button, which adds `name = 1`.
 
 **ƒ Functions** opens a panel of everything the tool understands (field templates, î ĵ k̂, · and ×; under **Calculus** ∇·, ∇× and the ∂ partial
@@ -181,7 +188,7 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `math/decorate.ts` | Writes the names that hold vectors as bold with an arrow |
 | `math/drag.ts` | Which vectors can be dragged, and their line rewritten for a new value |
 | `curves.ts` | Points along a curve, and where its direction arrow goes |
-| `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors |
+| `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors, drawing curves |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |
