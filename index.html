@@ -2,10 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Math Workbench</title>
-    <meta name="description" content="Math Workbench: graphers and calculators in the browser, starting with a complex function grapher." />
+    <meta name="author" content="Emirhan Gerçeker" />
+    <meta name="theme-color" content="#f2b34a" />
+    <!-- Title, description, canonical address, link previews and structured data: written per page by
+         the build from src/seo.ts (see the seo plugin in vite.config.ts). -->
+    <!--seo--><title>Math Workbench</title><!--/seo-->
     <script>
       // Apply the saved theme before first paint (light is the default; see src/shared/theme.ts).
       try {
@@ -16,6 +19,7 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--seo-body--><!--/seo-body-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

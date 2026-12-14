@@ -1,6 +1,6 @@
 # Multivariable calculator
 
-A tool of [Math Workbench](../../../README.md), at `#/multivariable` (earlier `#/vector-fields`, which still leads
+A tool of [Math Workbench](../../../README.md), at `/multivariable` (earlier `/vector-fields`, which still leads
 here): vector fields in the plane and in space, and the calculus of several variables around them. It was
 called Vector fields until alpha-0.18.0; scalar functions f(x, y) (surfaces, contours) are planned in it too,
 rather than in a tool of their own.

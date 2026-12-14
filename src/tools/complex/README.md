@@ -1,6 +1,6 @@
 # Complex grapher
 
-The first tool of [Math Workbench](../../../README.md), at `#/complex`: a grapher for complex functions w = f(z).
+The first tool of [Math Workbench](../../../README.md), at `/complex`: a grapher for complex functions w = f(z).
 Paths below are relative to this folder, `tools/complex/`.
 
 | Mode | Height | Colour |

@@ -12,7 +12,8 @@ export type Version = { stage: Stage; number: string };
 /** A version as shown: alpha-0.0.1; stable ones as the number alone. */
 export const versionLabel = (v: Version) => (v.stage === 'stable' ? v.number : `${v.stage}-${v.number}`);
 
-/** The tools of Math Workbench. A ready tool has a page at #/<path>, loaded only when it is opened. */
+/** The tools of Math Workbench. A ready tool has a page at /<path>, loaded only when it is opened; its
+ *  title and description for search engines are in seo.ts. */
 export type Tool = {
   path: string;
   name: string;
