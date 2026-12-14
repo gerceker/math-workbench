@@ -73,9 +73,13 @@ declared ready for the next one, independently of its number.
 ## Deploy (GitHub Pages)
 
 `.github/workflows/deploy.yml` builds the site and publishes it on every push to `main`. Once, in the repository on
-GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is then at
-`https://<user>.github.io/math-workbench/`. `base: './'` in `vite.config.ts` makes the build work under any
-path.
+GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The site is at **https://mathworkbench.scihook.org/**: in Cloudflare (scihook.org's DNS) a `CNAME` record
+`mathworkbench` → `gerceker.github.io`, DNS only (not proxied); in the repository, Settings → Pages → Custom
+domain `mathworkbench.scihook.org` with Enforce HTTPS. The old address, `https://gerceker.github.io/math-workbench/`,
+redirects there (GitHub does this; paths, `?…` and `#/…` are kept). `base: './'` in `vite.config.ts` makes the
+build work under any path.
 
 ## History
 
