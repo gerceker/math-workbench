@@ -3,6 +3,10 @@
 Graphers and calculators for seeing mathematics, in the browser. The main page lists the tools; each tool
 has its own page and keeps its work in the browser (localStorage).
 
+Math Workbench is a [Sci-Hook](https://scihook.org/) project. The Sci-Hook logo (`src/assets/scihook-logo.png`,
+white on transparent, used as a mask so it takes the theme's text colour) links there from the main page's
+header and from the footer of every page (`src/shared/Scihook.tsx`).
+
 | Tool | Page | Status |
 | --- | --- | --- |
 | [Complex grapher](src/tools/complex/README.md): functions w = f(z) as surfaces, domain colouring, vector fields with ∇·F and ∇×F, z → w maps, parametric curves, contour integrals | `#/complex` | ready |

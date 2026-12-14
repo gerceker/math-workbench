@@ -3,6 +3,7 @@ import { STAGES, TOOLS, versionLabel, type Tool } from '../tools';
 import { useTheme } from '../shared/theme';
 import { Logo, ThemeButton } from '../shared/chrome';
 import { MovedNotice } from './MovedNotice';
+import { ScihookLink } from '../shared/Scihook';
 import './home.css';
 
 /** The main page: what Math Workbench is, and a card for each tool. */
@@ -15,7 +16,11 @@ export default function Home() {
           <Logo />
           <span className="home-name">Math <span>Workbench</span></span>
         </div>
-        <ThemeButton />
+        <div className="home-bar-right">
+          <span className="home-project">a project of</span>
+          <ScihookLink size={34} />
+          <ThemeButton />
+        </div>
       </header>
 
       <main className="home-main">

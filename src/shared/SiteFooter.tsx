@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { STAGES, TOOLS, versionLabel } from '../tools';
 import './SiteFooter.css';
+import { ScihookLink } from './Scihook';
 
-// The footer under every page: the author on the left (and, in a tool, its version); on the right a
+// The footer under every page: the Sci-Hook logo and the author on the left (and, in a tool, its version); on the right a
 // note on how the site was made (shown on hover, or on a tap / click, which keeps it open) and the
 // author's GitHub.
 
@@ -32,6 +33,7 @@ export function SiteFooter() {
   return (
     <footer className="site-foot">
       <div className="site-foot-left">
+        <ScihookLink size={20} className="site-foot-scihook" />
         <span className="site-foot-name">Emirhan Gerçeker</span>
         {tool?.version && (
           <span className="site-foot-ver" title={STAGES[tool.version.stage]}>

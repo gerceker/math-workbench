@@ -8,6 +8,10 @@
 .home-brand { display: flex; align-items: center; gap: 10px; }
 .home-name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .home-name span { color: var(--accent-ink); }
+.home-bar-right { display: flex; align-items: center; gap: 10px; }
+.home-project { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.home-bar-right .scihook { margin-right: 6px; }
+@media (max-width: 460px) { .home-project { display: none; } }
 
 .home-main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: clamp(28px, 6vw, 64px) clamp(16px, 4vw, 40px); }
 

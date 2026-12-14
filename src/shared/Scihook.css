@@ -1,0 +1,8 @@
+.scihook { display: inline-flex; align-items: center; color: var(--muted); text-decoration: none; flex: none; }
+.scihook:hover { color: var(--text); }
+.scihook:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: 4px; }
+.scihook-logo {
+  display: block; background: currentColor;
+  mask-size: contain; mask-repeat: no-repeat; mask-position: center;
+  -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center;
+}
