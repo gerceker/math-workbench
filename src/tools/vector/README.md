@@ -188,9 +188,14 @@ Any other equation is a curve or a surface (its zero set: where the two sides ar
 
 They may use numbers, sliders and functions of the list; `y = 2` is a horizontal line. Curves are marching squares
 (`src/shared/plot2d/implicit.ts`, shared with the complex grapher: a grid of about 4 px in 2D, 220 × 220 over the
-box in 3D), each crossing placed by interpolation and a step of regula falsi. Surfaces are marching tetrahedra on a
-56³ grid filling the box (`Implicit3D.tsx`), their triangles turned to face the same way so the shared vertices
-get smooth normals. A sign change across a pole (`1/x = y` at x = 0) is a jump, not a zero, and is not drawn.
+box in 3D), each crossing placed by interpolation and a step of regula falsi. Surfaces are surface nets
+(`math/implicitMesh.ts`): one vertex in each grid cell the surface passes through, moved onto the surface by
+Newton steps along ∇F, its normal ∇F there (so a sphere is round and shades smoothly), and a quad around each
+grid edge the surface crosses. The grid reaches a cell past the box and clipping planes cut the surface at the box
+walls. The meshing runs in a worker (`implicitWorker.ts`, which compiles the same lines): a coarse mesh (40 cells
+across) at once, then a fine one (104); a newer request (the view moved, a line changed) stops the one under way.
+While the view moves or zooms, the last mesh is moved and scaled to match until the new one comes, so nothing
+waits for the meshing. A sign change across a pole (`1/x = y` at x = 0) is a jump, not a zero, and is not drawn.
 In 2D a graph is broken where it jumps across the view (the asymptotes of
 tan x), the level curves are marching squares on a grid of about 5 px (`graphs2d.ts`); the 3D wall and
 surface are in `Graphs3D.tsx`.
@@ -246,7 +251,7 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors, drawing curves |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `graphs2d.ts` | 2D view: graphs y = f(x), x = f(y) as lines, and the level curves of z = f(x, y) |
-| `Implicit3D.tsx` | 3D view: equations, surfaces F(x, y, z) = 0 (marching tetrahedra) and curves F(x, y) = 0 on z = 0 or as walls |
+| `Implicit3D.tsx` | 3D view: equations, surfaces F(x, y, z) = 0 (meshed in `implicitWorker.ts` by `math/implicitMesh.ts`, surface nets) and curves F(x, y) = 0 on z = 0 or as walls |
 | `Graphs3D.tsx` | 3D view: graph walls along z and surfaces z = f(x, y), cut at the box |
 | `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |

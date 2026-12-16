@@ -32,7 +32,12 @@ export type GraphItem = { key: string; axis: 'x' | 'y'; fn: (u: number) => numbe
 export type SurfaceItem = { key: string; fn: (x: number, y: number) => number; color: string; line: number };
 /** An equation: F(x, y) = 0 a curve (dim 2: in 3D on z = 0, or a wall along z with extend), F(x, y, z) = 0 a
  *  surface (dim 3: in 2D its cut by the plane z = c). */
-export type ImplicitItem = { key: string; dim: 2 | 3; fn: ScalarFn; color: string; line: number; extend: boolean };
+export type ImplicitItem = {
+  key: string; dim: 2 | 3; fn: ScalarFn; color: string; line: number; extend: boolean;
+  /** What compiled it (the lines, constants turned off, curve intervals) and its line: a surface is
+   *  meshed in a worker, which compiles the same. */
+  source: { key: string; off: string[]; rangeKey: string; index: number };
+};
 
 export default function App() {
   // Dropped points belong to this visit of the page.
@@ -88,7 +93,7 @@ export default function App() {
     if (row.hidden) return;
     if (r.kind === 'graph') { graphs.push({ key: row.id, axis: r.axis, fn: r.fn, color, line: i + 1, extend: !!row.extend3d }); return; }
     if (r.kind === 'surface') { surfaces.push({ key: row.id, fn: r.fn, color, line: i + 1 }); return; }
-    if (r.kind === 'implicit') { implicits.push({ key: row.id, dim: r.dim, fn: r.fn, color, line: i + 1, extend: !!row.extend3d }); return; }
+    if (r.kind === 'implicit') { implicits.push({ key: row.id, dim: r.dim, fn: r.fn, color, line: i + 1, extend: !!row.extend3d, source: { key, off: constantsOff, rangeKey, index: i } }); return; }
     if (r.kind === 'calc') {
       // In 3D the curl is a field of its own; the divergence (and in 2D the curl) a heat map.
       if (r.fn && view === '3d') fields.push({ key: row.id, name: calcLabel(r), dim: 3, fn: r.fn, color, line: i + 1 });
