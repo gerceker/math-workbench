@@ -58,6 +58,9 @@ export type LineResult =
   | { kind: 'graph'; axis: 'x' | 'y'; fn: (u: number) => number }
   /** z = f(x, y). */
   | { kind: 'surface'; fn: (x: number, y: number) => number }
+  /** An equation f = g of x, y (a curve, dim 2) or of x, y, z (a surface, dim 3): fn is f − g, the
+   *  curve or surface its zero set. */
+  | { kind: 'implicit'; dim: 2 | 3; fn: ScalarFn }
   | { kind: 'function'; name: string; params: string[] }
   /** div(F) or curl(F). scalar: the divergence, or the curl's z component (the 2D curl), at each
    *  point; fn: the curl as a field (3D), null for div. dim: that of F. */
@@ -366,7 +369,9 @@ function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean
 type Def =
   | { kind: 'expr'; expr: Json }
   | { kind: 'assign'; name: string; expr: Json; latexName: string }
-  | { kind: 'func'; name: string; params: string[]; expr: Json };
+  | { kind: 'func'; name: string; params: string[]; expr: Json }
+  /** lhs = rhs, the left side not a name: an equation of x, y (and z), x² + y² = 1. */
+  | { kind: 'equation'; lhs: Json; rhs: Json; expr: Json };
 
 /** A list (a, b) where a number is needed: in a fraction (typed 1/x, y: the comma went into the
  *  denominator), raised to a power, or with too many parts to be a field. */
@@ -511,7 +516,7 @@ function parseLine(latex: string): Def {
       const params = call.args.map(nameOf);
       if (params.every((p): p is string => !!p)) return { kind: 'func', name: call.name, params, expr: rhs };
     }
-    throw new Error('The left side should be a name, like F, a, or F(x, y)');
+    return { kind: 'equation', lhs, rhs, expr: ['Subtract', lhs, rhs] };
   }
   return { kind: 'expr', expr: j };
 }
@@ -593,7 +598,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
   const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't' && !components(L.def.expr, undefined, funcLines));
   for (const L of lines) {
     const d = L.def;
-    if (!d || L.error || d.kind === 'expr') continue;
+    if (!d || L.error || d.kind === 'expr' || d.kind === 'equation') continue;
     // y = f(x), x = f(y), z = f(x, y): graphs and surfaces (the coordinates keep their meaning elsewhere).
     if (AXES.has(d.name)) {
       if (d.kind === 'assign') graphLines.add(L);
@@ -1213,22 +1218,32 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
     const b = f(e);
     return !Object.is(a, b) && !(Number.isNaN(a) && Number.isNaN(b));
   });
-  /** y = f(x), x = f(y): a graph; z = f(x, y): a surface. Of a number, without the coordinate it gives. */
+  /** y = f(x), x = f(y): a graph; z = f(x, y): a surface. Of a number, without the coordinate it gives.
+   *  With it (y = sin(x y)), or a graph with z (y = x + z), the line is an equation instead. */
   function graph(d: Extract<Def, { kind: 'assign' }>): LineResult {
     const v = d.name as Axis;
     if (isVec(d.expr, vecNames(), funcs)) throw new Error(`${v} = … takes a number, not a vector`);
     const f = node(d.expr, []);
-    const free = v === 'z' ? 'f(x, y)' : v === 'y' ? 'f(x)' : 'f(y)';
-    if (moves(f, v)) throw new Error(`${v} = … can't use ${v} itself: write ${v} = ${free}`);
+    if (moves(f, v) || (v !== 'z' && moves(f, 'z'))) return implicit(v, d.expr);
     if (v === 'z') {
       const e: Env = { x: 0, y: 0, z: 0, args: [] };
       return { kind: 'surface', fn: (x, y) => { e.x = x; e.y = y; return f(e); } };
     }
-    if (moves(f, 'z')) throw new Error(`${v} = … is a graph in the plane: it can't use z (a surface is z = f(x, y))`);
     const e: Env = { x: 0, y: 0, z: 0, args: [] };
     return v === 'y'
       ? { kind: 'graph', axis: 'y', fn: (u) => { e.x = u; return f(e); } }
       : { kind: 'graph', axis: 'x', fn: (u) => { e.y = u; return f(e); } };
+  }
+
+  /** lhs = rhs: the curve (of x, y) or surface (of x, y, z) where lhs − rhs = 0. */
+  function implicit(lhs: Json, rhs: Json): LineResult {
+    if (isVec(lhs, vecNames(), funcs) || isVec(rhs, vecNames(), funcs)) throw new Error('An equation of a curve or surface compares numbers, not vectors: |F| = 1, a · r = 0 …');
+    const l = node(lhs, []), r = node(rhs, []);
+    const f: Fn = (e) => l(e) - r(e);
+    const [mx, my, mz] = (['x', 'y', 'z'] as Axis[]).map((a) => moves(f, a));
+    if (!mx && !my && !mz) throw new Error('An equation of a curve uses x and y (x² + y² = 1), of a surface also z (x² + y² + z² = 1)');
+    const e: Env = { x: 0, y: 0, z: 0, args: [] };
+    return { kind: 'implicit', dim: mz ? 3 : 2, fn: (x, y, z) => { e.x = x; e.y = y; e.z = z; return f(e); } };
   }
 
   const varies = (f: Fn) => {
@@ -1254,11 +1269,12 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
   const curveByName = new Map<string, Line>();
   for (const L of lines) {
     if (!curveParam.has(L) || !L.def) continue;
-    curveByName.set(L.def.kind === 'expr' ? nextName('C', L) : L.def.name, L);
+    curveByName.set(L.def.kind === 'expr' || L.def.kind === 'equation' ? nextName('C', L) : L.def.name, L);
   }
   const build = (L: Line): LineResult => {
     const d = L.def!;
     if (graphLines.has(L)) return graph(d as Extract<Def, { kind: 'assign' }>);
+    if (d.kind === 'equation') return implicit(d.lhs, d.rhs);
     const param = curveParam.get(L);
     if (param) {
       const { fn, dim } = curve(d.expr, param);

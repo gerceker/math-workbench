@@ -10,10 +10,11 @@ import type { CurveItem } from './graph/Parametric3D';
 import type { NumberItem } from './graph/PlanePlot2D';
 import { fieldOf, type OpField, type OpItem } from './graph/vectorOps';
 import type { GraphItem } from './graph/RealPlot2D';
+import type Complex from 'complex.js';
 import { fmtComplex } from './math/format';
 import { CURVE_COLORS } from './theme';
 
-type CachedFn = Extract<LineResult, { kind: 'plot' | 'curve' | 'graph' }>['fn'];
+type CachedFn = Extract<LineResult, { kind: 'plot' | 'curve' | 'graph' | 'implicit' }>['fn'];
 
 // A line that defines something other lines can use (a = …, f(z) = …), as opposed to
 // a relation for the output (w = …), a curve (z = …) or a bare expression.
@@ -52,7 +53,7 @@ export default function App() {
     const defs = filled.filter(isDefinition).join('\u0000');
     const next = new Map<string, CachedFn>();
     const out = compiled.map((r, i) => {
-      if (r.kind !== 'plot' && r.kind !== 'curve' && r.kind !== 'graph') return r;
+      if (r.kind !== 'plot' && r.kind !== 'curve' && r.kind !== 'graph' && r.kind !== 'implicit') return r;
       const sig = `${r.kind}\u0002${defs}\u0001${filled[i]}\u0003${rangesKey}`;
       const fn = fnCache.current.get(sig) ?? next.get(sig) ?? r.fn;
       next.set(sig, fn);
@@ -97,7 +98,11 @@ export default function App() {
     }
     if (r.kind === 'graph') {
       const color = nextColor(row.id);
-      if (!row.hidden) graphs.push({ key: row.id, label: `${r.axis} · line ${i + 1}`, axis: r.axis, fn: r.fn as GraphItem['fn'], color });
+      if (!row.hidden) graphs.push({ key: row.id, label: `${r.axis} · line ${i + 1}`, axis: r.axis, fn: r.fn as (u: number) => Complex, color });
+    }
+    if (r.kind === 'implicit') {
+      const color = nextColor(row.id);
+      if (!row.hidden) graphs.push({ key: row.id, label: `curve · line ${i + 1}`, axis: 'implicit', fn: r.fn as (x: number, y: number) => number, color });
     }
     if (r.kind === 'op' && !row.hidden && isFinite(r.at.re) && isFinite(r.at.im)) {
       const fn = fieldOf(r.of, results, (k) => !rows[k].hidden);

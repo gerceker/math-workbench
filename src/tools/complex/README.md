@@ -11,9 +11,16 @@ Paths below are relative to this folder, `tools/complex/`.
 | Domain (2D) | — every point z of the plane painted by w = f(z): first visible surface | arg w (colour wheel), brightness \|w\| (0 black, ∞ white) |
 | Vector (2D) | — arrows on the plane (direction = arg w), **Flow**: particles carried along the field, or **Streamlines**; optional Pólya field conj f | \|w\| (purple → yellow) |
 | Parametric | — curves `z = x(t) + iy(t)` drawn as (t, x, y) or (x, y, t) | one colour per curve |
-| Real (2D) | — graphs `y = f(x)` of a real x (and `x = f(y)`), e.g. `y = real(zeta(x))` | one colour per graph |
+| Real (2D) | — graphs `y = f(x)` of a real x (and `x = f(y)`), e.g. `y = real(zeta(x))`, and curves given by equations | one colour per graph |
 | Plane (2D) | — the complex plane: curves z(t), and every number of the list as a point or a vector from 0 | one colour per curve / number |
 | z → w (2D) | — two planes: curves z(t) and numbers on the left, their images f(z(t)) under each function on the right | a curve and its images share a colour |
+
+**Equations** of real numbers are curves, drawn in the 2D modes that show graphs (Real, Plane, Domain and
+Vector): `x^2 + y^2 = 1`, `|z − 1| = 2`, `Re(z^2) = 1`, `xy = a`, and a graph that uses its own coordinate,
+`y = sin(xy)`. The curve is where the two sides are equal: marching squares on a grid of about 4 px over the
+view (`src/shared/plot2d/implicit.ts`, shared with the multivariable calculator), each crossing placed by
+interpolation and a step of regula falsi; a sign change across a pole (`1/x = y` at x = 0) is not drawn. Both
+sides must be real: `z^2 = 1` holds only at points, and the line says to take Re, Im or |…|.
 
 In the 3D surface modes (Mod · Arg, Re · Im, Im · Re) the wheel zooms towards the point under the pointer: the
 point of the surface it is over (or of the complex plane at height 0), which stays put while the box shows a
@@ -219,7 +226,7 @@ Below 760 px wide the layout changes (the `@media (max-width: 760px)` block in `
 | `graph/DomainPlot2D.tsx` | Domain mode: domain colouring of w = f(z), built progressively |
 | `graph/VectorPlot2D.tsx` | Vector mode: arrows of w = f(z) |
 | `graph/vectorOps.ts` | Vector mode: the ∇·F and ∇×F probes (values, drawing, dragging) |
-| `graph/RealPlot2D.tsx` | Real mode: graphs y = f(x), x = f(y); drawGraphs, also used by the Plane, Domain and Vector modes |
+| `graph/RealPlot2D.tsx` | Real mode: graphs y = f(x), x = f(y) and curves of equations; drawGraphs, also used by the Plane, Domain and Vector modes |
 | `graph/PlanePlot2D.tsx` | Plane mode: curves z(t) and numbers as points or vectors |
 | `graph/ZWPlot2D.tsx` | z → w mode: curves in the z plane and their images in the w plane |
 | `graph/drawCurve.ts` | Draw mode: freehand strokes fitted as Fourier / cosine series (`shared/plot2d/fourierFit.ts`, `drawCurve.ts`, `DrawButton.tsx`, shared with the vector tool) |

@@ -105,6 +105,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
           <dt>Graphs</dt><dd><code>y = x²</code> · <code>x = sin y</code> a line (in 3D on z = 0; tick <b>extend 3D</b> for a wall along z) · <code>z = x² + y</code> a surface in 3D, level curves in 2D</dd>
+          <dt>Equations</dt><dd><code>x² + y² = 1</code> a curve (<b>extend 3D</b> too) · <code>x² + y² + z² = 1</code> a surface in 3D, its cut at z = c in 2D · <code>|F| = 1</code></dd>
           <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow, or a point; drag its tip in 2D) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>a · b</code> dot product (type <code>*</code>) · <code>a × b</code> cross product (type <code>cross</code>) · <code>r = a + t b</code> a line</dd>
           <dt>Partials</dt><dd><code>∂f/∂x</code> (type <code>del</code>, Enter takes ∂, then <code>/</code>) · <code>∂/∂x (x²y)</code> · <code>∂²f/∂x∂y</code> · of a field <code>G = ∂F/∂x</code> a field · <code>F = (∂f/∂x, ∂f/∂y)</code> a gradient · <code>∂f/∂x(1, 2)</code> at a point</dd>
           <dt>Circulation</dt><dd><code>∮_C F · dr</code> (type <code>oint</code>, Enter, the curve's name, → , then <code>F·dr</code>) · <code>∫_C F · dr</code> (<code>int</code>) · along a curve C of the list, over its t interval</dd>
@@ -165,11 +166,11 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
             onClick={() => toggleHidden(row.id)}
           />
         )}
-        {(kind === 'graph' || kind === 'surface') && (
+        {(kind === 'graph' || kind === 'surface' || kind === 'implicit') && (
           <button
             className={`vf-swatch curve ${row.hidden ? 'off' : ''}`}
             style={row.hidden ? undefined : { background: color }}
-            title={row.hidden ? `Show this ${kind}` : `Hide this ${kind}`}
+            title={row.hidden ? `Show this ${kind === 'implicit' ? 'equation' : kind}` : `Hide this ${kind === 'implicit' ? 'equation' : kind}`}
             aria-pressed={!row.hidden}
             onClick={() => toggleHidden(row.id)}
           />
@@ -256,6 +257,20 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
               <input type="checkbox" checked={!!row.extend3d} onChange={(e) => useStore.getState().setExtend3d(row.id, e.target.checked)} />
               extend 3D
             </label>
+          </>
+        )}
+        {kind === 'implicit' && (
+          <>
+            <div className="vf-meta">
+              {result.dim === 3 ? 'surface · F(x, y, z) = 0 · in 2D its cut at z = c' : 'curve · F(x, y) = 0'}
+              {row.hidden && ' · hidden'}
+            </div>
+            {result.dim === 2 && (
+              <label className="vf-check" title="In the 3D view: a wall through the box along z, instead of a curve on the plane z = 0">
+                <input type="checkbox" checked={!!row.extend3d} onChange={(e) => useStore.getState().setExtend3d(row.id, e.target.checked)} />
+                extend 3D
+              </label>
+            )}
           </>
         )}
         {kind === 'surface' && (

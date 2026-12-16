@@ -1,10 +1,15 @@
 import type Complex from 'complex.js';
 import type { Settings } from '../store';
 import { View2DCanvas, type View2D } from './View2D';
+import { drawImplicit } from '../../../shared/plot2d/implicit';
 
 /** A real graph y = f(x) (axis 'y') or x = f(y) (axis 'x'); f may go through complex numbers
- *  but is drawn only where it is real. In the complex-plane modes x = Re z and y = Im z. */
-export type GraphItem = { key: string; label: string; color: string; axis: 'x' | 'y'; fn: (u: number) => Complex };
+ *  but is drawn only where it is real. Or an equation, |z| = 1 (axis 'implicit'): the curve where
+ *  fn(x, y), the difference of its sides, is 0. In the complex-plane modes x = Re z and y = Im z. */
+export type GraphItem = { key: string; label: string; color: string } & (
+  | { axis: 'x' | 'y'; fn: (u: number) => Complex }
+  | { axis: 'implicit'; fn: (x: number, y: number) => number }
+);
 export type RealProbe = { label: string; x: number; y: number };
 
 const HIT_PX = 12;
@@ -27,6 +32,10 @@ export function drawGraphs(g: CanvasRenderingContext2D, v: View2D, graphs: Graph
   g.lineCap = 'round';
   const clamp = (P: number) => Math.max(-1e5, Math.min(1e5, P));
   for (const gr of graphs) {
+    if (gr.axis === 'implicit') {
+      drawImplicit(g, v, gr.fn, gr.color, { width: 2.6, halo: halo ? 'rgba(255,255,255,0.85)' : undefined });
+      continue;
+    }
     const vertical = gr.axis === 'x';
     const n = Math.ceil(vertical ? v.h : v.w) + 1;
     const span = vertical ? v.h : v.w;
@@ -73,6 +82,7 @@ export function RealPlot2D({ graphs, settings, probe, onProbe }: {
         // The graph passing closest to the pointer: above or below it (y = f(x)), or beside it (x = f(y)).
         let best: RealProbe | null = null, bestD = HIT_PX;
         for (const gr of graphs) {
+          if (gr.axis === 'implicit') continue;
           const vertical = gr.axis === 'x';
           const val = realValue(gr.fn, vertical ? at.y : at.x);
           if (val === null) continue;

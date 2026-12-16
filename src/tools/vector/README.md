@@ -179,8 +179,19 @@ x, y and z are the coordinates, so a line that sets one of them is a graph rathe
 | `y = f(x)` (or `x = f(y)`) | a line | a curve on the plane z = 0, or with **extend 3D** (a box on its card) the wall {(x, f(x), z)} through the box |
 | `z = f(x, y)` | its level curves: about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view, or, when that would leave one big blank patch (x² + y zoomed far out: huge at the sides, small in the middle), levels that split the view into about equal areas, each still rounded | a shaded surface with grid lines, cut at the box |
 
-They may use numbers, sliders and functions of the list. A graph can't use its own coordinate (`y = x + y`)
-or z; `y = 2` is a horizontal line. In 2D a graph is broken where it jumps across the view (the asymptotes of
+Any other equation is a curve or a surface (its zero set: where the two sides are equal):
+
+| | 2D view | 3D view |
+| --- | --- | --- |
+| of x and y: `x^2 + y^2 = 1`, `xy = 1`, `|F| = 1`, and a graph using its own coordinate, `y = sin(xy)` | a curve | a curve on the plane z = 0, or with **extend 3D** a wall along z through it |
+| with z: `x^2 + y^2 + z^2 = 1`, `xyz = 1`, `y = x + z` | its cut by the plane z = c (the **z =** box) | a shaded surface |
+
+They may use numbers, sliders and functions of the list; `y = 2` is a horizontal line. Curves are marching squares
+(`src/shared/plot2d/implicit.ts`, shared with the complex grapher: a grid of about 4 px in 2D, 220 × 220 over the
+box in 3D), each crossing placed by interpolation and a step of regula falsi. Surfaces are marching tetrahedra on a
+56³ grid filling the box (`Implicit3D.tsx`), their triangles turned to face the same way so the shared vertices
+get smooth normals. A sign change across a pole (`1/x = y` at x = 0) is a jump, not a zero, and is not drawn.
+In 2D a graph is broken where it jumps across the view (the asymptotes of
 tan x), the level curves are marching squares on a grid of about 5 px (`graphs2d.ts`); the 3D wall and
 surface are in `Graphs3D.tsx`.
 
@@ -235,6 +246,7 @@ Divergence and curl are central differences: ∇·F = ∂u/∂x + ∂v/∂y (+ �
 | `Plot2D.tsx` | 2D view: arrows, streamlines, zoom, the values at the pointer, dragging vectors, drawing curves |
 | `Plot3D.tsx` | 3D view: instanced arrows in a box, orbit controls |
 | `graphs2d.ts` | 2D view: graphs y = f(x), x = f(y) as lines, and the level curves of z = f(x, y) |
+| `Implicit3D.tsx` | 3D view: equations, surfaces F(x, y, z) = 0 (marching tetrahedra) and curves F(x, y) = 0 on z = 0 or as walls |
 | `Graphs3D.tsx` | 3D view: graph walls along z and surfaces z = f(x, y), cut at the box |
 | `HeatCloud.tsx` | div in the 3D view: see-through coloured dots filling the box |
 | `Controls.tsx` | The bar over the plot and the zoom buttons |

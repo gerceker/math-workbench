@@ -35,7 +35,10 @@ export type LineResult =
   /** div(w) or curl(w): ∇·F or ∇×F of the field of w over the whole plane, a heat map in Vector mode. */
   | { kind: 'opField'; op: 'div' | 'curl'; of: string }
   /** axis 'y': y = f(x); axis 'x': x = f(y) (fn takes y). x = 2 is a vertical line. */
-  | { kind: 'graph'; label: string; axis: 'x' | 'y'; fn: (u: number) => Complex };
+  | { kind: 'graph'; label: string; axis: 'x' | 'y'; fn: (u: number) => Complex }
+  /** An equation of real numbers, x² + y² = 1 or |z − 1| = 2: the curve where fn(x, y), the difference
+   *  of its sides, is 0. */
+  | { kind: 'implicit'; label: string; fn: (x: number, y: number) => number };
 
 const ce = new ComputeEngine();
 
@@ -295,11 +298,11 @@ function mentions(j: Json, s: string): boolean {
 export function definedNames(latexes: string[]): Set<string> {
   const out = new Set<string>();
   const defs = latexes.map((l) => { try { return parseLine(normalizeLatex(l)); } catch { return null; } });
-  for (const d of defs) if (d && d.kind !== 'expr') out.add(d.name);
+  for (const d of defs) if (d && d.kind !== 'expr' && d.kind !== 'equation') out.add(d.name);
   const tDefined = defs.some((d) => d?.kind === 'assign' && d.name === 't');
   const names = curveNameSequence();
   for (const d of defs) {
-    if (!d || !(d.kind === 'expr' ? !tDefined && mentions(d.expr, 't') : d.name === 'z')) continue;
+    if (!d || d.kind === 'equation' || !(d.kind === 'expr' ? !tDefined && mentions(d.expr, 't') : d.name === 'z')) continue;
     let n = names.next().value as string;
     while (out.has(n)) n = names.next().value as string;
     out.add(n);
@@ -310,7 +313,9 @@ export function definedNames(latexes: string[]): Set<string> {
 type Def =
   | { kind: 'expr'; expr: Json }
   | { kind: 'assign'; name: string; lhsLatex: string; expr: Json }
-  | { kind: 'func'; name: string; params: string[]; expr: Json };
+  | { kind: 'func'; name: string; params: string[]; expr: Json }
+  /** lhs = rhs, the left side not a name or a function: an equation of a curve, x² + y² = 1. */
+  | { kind: 'equation'; lhs: Json; expr: Json };
 
 function parseLhs(lhsLatex: string): { kind: 'assign'; name: string } | { kind: 'func'; name: string; params: string[] } {
   const j = parse(lhsLatex);
@@ -333,8 +338,9 @@ function parseLine(latex: string): Def {
   const [lhs, rhs] = parts;
   if (!lhs) throw new Error('Missing name before “=”');
   if (!rhs) throw new Error('Missing expression after “=”');
-  const L = parseLhs(lhs);
   const expr = parse(rhs);
+  let L: ReturnType<typeof parseLhs>;
+  try { L = parseLhs(lhs); } catch { return { kind: 'equation', lhs: parse(lhs), expr }; }
   return L.kind === 'assign' ? { ...L, lhsLatex: lhs, expr } : { ...L, expr };
 }
 
@@ -421,7 +427,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
   const tDefined = lines.some((L) => L.def?.kind === 'assign' && L.def.name === 't');
   for (const L of lines) {
     const d = L.def;
-    if (!d || L.error || d.kind === 'expr') continue;
+    if (!d || L.error || d.kind === 'expr' || d.kind === 'equation') continue;
     if (d.kind === 'assign' && d.name === OUTPUT) continue; // a relation, not a definition
     if (d.name === 'z' && (d.kind === 'assign' || d.params.length === 1)) continue; // a parametric curve
     if ((d.name === 'y' || d.name === 'x') && d.kind === 'assign') continue; // a graph y = f(x) or x = f(y)
@@ -466,6 +472,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     for (const L of lines) {
       const d = L.def;
       if (!d || L.error) continue;
+      if (d.kind === 'equation') continue;
       const zCurve = d.kind !== 'expr' && d.name === 'z' && (d.kind === 'assign' || d.params.length === 1);
       if (!zCurve && !(d.kind === 'expr' && !tDefined && mentions(d.expr, 't'))) continue;
       const name = free();
@@ -898,18 +905,41 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     return { kind: 'curve', label: `${shown}(${param})`, name: shown, param, fn: (t) => f({ z: ZERO, [param]: new Complex(t, 0) }) };
   }
 
-  // Real graph y = f(x): x is a real number, so z and y can't appear. Or x = f(y), the other way.
+  // Real graph y = f(x): x is a real number. Or x = f(y), the other way. One that uses its own
+  // coordinate or z (y = sin(x y), y = |z|) is an equation instead.
   function graph(expr: Json, axis: 'x' | 'y' = 'y'): LineResult {
     if (axis === 'x') {
       const r = node(expr, new Set(['y']));
-      if (r.z) throw new Error('A graph x = … depends only on y, not on z or x');
+      if (r.z) return implicit('x', expr);
       const f = r.fn;
       return { kind: 'graph', label: 'x', axis, fn: (y) => f({ z: ZERO, y: new Complex(y, 0) }) };
     }
     const r = node(expr, new Set(['x']));
-    if (r.z) throw new Error('A graph y = … depends only on x, not on z or y');
+    if (r.z) return implicit('y', expr);
     const f = r.fn;
     return { kind: 'graph', label: 'y', axis, fn: (x) => f({ z: ZERO, x: new Complex(x, 0) }) };
+  }
+
+  /** lhs = rhs: the curve where the two sides, real numbers at each point z = x + iy, are equal. */
+  function implicit(lhs: Json, rhs: Json): LineResult {
+    const l = node(lhs, null), r = node(rhs, null);
+    if (!l.z && !r.z) throw new Error('An equation of a curve uses z, x or y: x² + y² = 1, |z − 1| = 2');
+    const diff = (x: number, y: number) => { const env = { z: new Complex(x, y) }; return l.fn(env).sub(r.fn(env)); };
+    // Its sides must be real: a complex equation (z² = 1) holds only at points, not along a curve.
+    for (const [x, y] of [[0.37, 0.61], [-1.3, 0.8], [2.1, -1.7], [-0.6, -2.4], [1.1, 0.2]]) {
+      let d: Complex;
+      try { d = diff(x, y); } catch { continue; }
+      if (isFinite(d.re) && isFinite(d.im) && Math.abs(d.im) > 1e-9 * Math.max(1, Math.abs(d.re))) {
+        throw new Error('An equation of a curve compares real numbers: take Re, Im or |…| of complex ones (|z| = 1, Re(z²) = 1)');
+      }
+    }
+    return {
+      kind: 'implicit', label: 'curve',
+      fn: (x, y) => {
+        const d = diff(x, y);
+        return Math.abs(d.im) <= 1e-9 * Math.max(1, Math.abs(d.re)) ? d.re : NaN;
+      },
+    };
   }
 
   const wrap = (fn: Fn) => (x: number, y: number) => fn({ z: new Complex(x, y) });
@@ -959,6 +989,7 @@ export function compileProgram(latexes: string[], tRanges: (TRange | undefined)[
     const d = L.def!;
     {
       if (d.kind === 'assign' && (d.name === 'y' || d.name === 'x')) return graph(d.expr, d.name);
+      if (d.kind === 'equation') return implicit(d.lhs, d.expr);
       const cname = lineCurve.get(L);
       if (cname) {
         if (d.kind === 'expr' && node(d.expr, new Set(['t'])).z) throw new Error('Use either z (a surface) or t (a curve), not both');

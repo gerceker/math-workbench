@@ -11,7 +11,8 @@ import { SCENE } from '../../shared/palette';
 import { SEQUENTIAL_LUT, divergingCss, sequentialCss, sequentialIndex } from '../../shared/colormaps';
 import { Labels, type LabelItem } from '../../shared/plot3d/Labels';
 import { fmtNum } from '../../shared/format';
-import type { CurveItem, FieldItem, GraphItem, HeatItem, SurfaceItem, VectorItem } from './App';
+import type { CurveItem, FieldItem, GraphItem, HeatItem, ImplicitItem, SurfaceItem, VectorItem } from './App';
+import { ImplicitCurve3D, ImplicitSurface3D } from './Implicit3D';
 import { GraphWall, Surface3D } from './Graphs3D';
 import { HeatCloud } from './HeatCloud';
 import { curveArrow, sampleCurve, type P3 } from './curves';
@@ -52,7 +53,7 @@ function arrowGeometry() {
   return g;
 }
 
-export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; graphs: GraphItem[]; surfaces: SurfaceItem[] }) {
+export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces, implicits }: { fields: FieldItem[]; curves: CurveItem[]; vectors: VectorItem[]; heats: HeatItem[]; graphs: GraphItem[]; surfaces: SurfaceItem[]; implicits: ImplicitItem[] }) {
   // div(F): the first one shown fills the box with coloured dots.
   const heat = heats[0] ?? null;
   const [heatScale, setHeatScale] = useState(1);
@@ -180,6 +181,9 @@ export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces }: { f
         {curves.map((c) => <Curve3D key={c.key} curve={c} center={[cx, cy, cz]} k={k} />)}
         {graphs.map((g) => <GraphTrace key={g.key} graph={g} center={[cx, cy, cz]} k={k} R={R} />)}
         {graphs.map((g) => g.extend && <GraphWall key={g.key} graph={g} center={[cx, cy, cz]} k={k} S={S} />)}
+        {implicits.map((im) => (im.dim === 3
+          ? <ImplicitSurface3D key={im.key} item={im} center={[cx, cy, cz]} k={k} S={S} />
+          : <ImplicitCurve3D key={im.key} item={im} center={[cx, cy, cz]} k={k} S={S} />))}
         {surfaces.map((s) => <Surface3D key={s.key} surface={s} center={[cx, cy, cz]} k={k} S={S} lineColor={C.frame} />)}
         {vectors.map((a) => <Vector3D key={a.key} vector={a} center={[cx, cy, cz]} k={k} point={settings.vectorStyle === 'point'} />)}
         <Labels items={labels} />
@@ -208,8 +212,9 @@ export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces }: { f
             {flow && <span className="vf-legend-note">flow of {prettyName(fields[0].name)}</span>}
           </div>
         )}
-        {curves.length + vectors.length + graphs.length + surfaces.length > 0 && (
+        {curves.length + vectors.length + graphs.length + surfaces.length + implicits.length > 0 && (
           <div className="vf-legend-list">
+            {implicits.map((im) => <span key={im.key}><i className="curve" style={{ background: im.color }} />{im.dim === 3 ? `surface, line ${im.line}` : `curve, line ${im.line}${im.extend ? ', along z' : ''}`}</span>)}
             {graphs.map((g) => <span key={g.key}><i className="curve" style={{ background: g.color }} />{g.axis} = f({g.axis === 'y' ? 'x' : 'y'}){g.extend ? ', along z' : ''}</span>)}
             {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />z = f(x, y)</span>)}
             {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? prettyName(a.name) : `line ${a.line}`}</span>)}
@@ -217,7 +222,7 @@ export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces }: { f
           </div>
         )}
         {fields.some((f) => f.dim === 2) && <div className="vf-legend-note">2D fields: on the plane z = 0{z0 === null ? ', outside the box' : ''}</div>}
-        {!fields.length && !curves.length && !vectors.length && !graphs.length && !surfaces.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
+        {!fields.length && !curves.length && !vectors.length && !graphs.length && !surfaces.length && !implicits.length && !heat && <div className="vf-legend-note">No field yet: type one in the list</div>}
       </div>
       <div className="vf-probe idle">centre ({roundTo(cx, R)}, {roundTo(cy, R)}, {roundTo(cz, R)}) ± {fmtNum(+R.toPrecision(3))} · {flow ? `${flowCount(n, fields[0]?.dim ?? 3)} particles` : `${n}³ arrows`}</div>
     </div>

@@ -413,7 +413,7 @@ export function Graph({ plots, curves: allCurves, numbers, graphs, typedOps, opF
             </>
           ) : realMode ? (
             <>
-              <div><span className="k">graphs</span> y = f(x), x = f(y)</div>
+              <div><span className="k">graphs</span> y = f(x), x = f(y), equations</div>
               <div><span className="k">drawn</span> where y is real</div>
             </>
           ) : zwMode ? (

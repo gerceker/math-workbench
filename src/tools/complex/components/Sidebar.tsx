@@ -141,6 +141,7 @@ export function Sidebar({ results, curveColor }: { results: LineResult[]; curveC
           <dt>Curve</dt><dd><code>z = cos(t) + i sin(t)</code> (or just an expression in <code>t</code>): named C, C₁, C₂, … · or name it: <code>{'C_1 = e^{it}'}</code></dd>
           <dt>Plane</dt><dd>curves, and every number (<code>2+i</code>, <code>a = 2i+2</code>) as a point or a vector</dd>
           <dt>Real</dt><dd><code>y = real(zeta(x))</code>, <code>y = imag(zeta(x+i))</code> · x is real · drawn in <strong>Real</strong> mode</dd>
+          <dt>Equation</dt><dd><code>x^2 + y^2 = 1</code> · <code>|z − 1| = 2</code> · <code>Re(z^2) = 1</code>: a curve, in Real, Plane, Domain and Vector modes · both sides real</dd>
           <dt>Function</dt><dd><code>f(z) = z^2+1</code> then <code>f(z−1)</code></dd>
           <dt>Built-ins</dt><dd>sin cos tan sinh cosh exp ln log sqrt arg conj Re Im |z| · all of them under <strong>ƒ Functions</strong></dd>
           <dt>Special</dt><dd><code>z!</code> · <code>Gamma(z)</code> → Γ · <code>zeta(z)</code> → ζ · <code>erf(z)</code>, <code>erfc(z)</code> (type the names)</dd>
@@ -209,7 +210,7 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
             onClick={() => toggleHidden(row.id)}
           />
         )}
-        {(kind === 'curve' || kind === 'graph' || (kind === 'value' && (mode === 'plane' || mode === 'zw' || mode === 'vector') && color)) && (
+        {(kind === 'curve' || kind === 'graph' || kind === 'implicit' || (kind === 'value' && (mode === 'plane' || mode === 'zw' || mode === 'vector') && color)) && (
           <button
             className={`swatch curve ${row.hidden ? 'off' : ''} ${menuAt ? 'open' : ''}`}
             style={row.hidden ? undefined : { background: color }}
@@ -224,7 +225,7 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
             color={color}
             custom={!!row.color}
             hidden={row.hidden}
-            what={kind === 'curve' ? 'curve' : kind === 'graph' ? 'graph' : 'point'}
+            what={kind === 'curve' || kind === 'implicit' ? 'curve' : kind === 'graph' ? 'graph' : 'point'}
             onColor={(c) => setColor(row.id, c)}
             onToggleHidden={() => { toggleHidden(row.id); closeMenu(); }}
             onClose={closeMenu}
@@ -292,6 +293,12 @@ function ExpressionCard({ row, index, result, color, notShown, field, fixed }: {
         {kind === 'graph' && (
           <div className="meta">
             graph · {result.axis === 'x' ? 'x = f(y)' : 'y = f(x)'}
+            {!['real', 'plane', 'domain', 'vector'].includes(mode) && <span className="meta-note"> · shown in Real, Plane, Domain and Vector modes</span>}
+          </div>
+        )}
+        {kind === 'implicit' && (
+          <div className="meta">
+            curve · an equation of x and y
             {!['real', 'plane', 'domain', 'vector'].includes(mode) && <span className="meta-note"> · shown in Real, Plane, Domain and Vector modes</span>}
           </div>
         )}
