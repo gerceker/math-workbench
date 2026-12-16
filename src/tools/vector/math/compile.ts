@@ -50,7 +50,9 @@ export type LineResult =
   | { kind: 'empty' }
   | { kind: 'error'; error: string; missing?: Missing[] }
   | { kind: 'field'; name: string; dim: 2 | 3; fn: FieldFn }
-  | { kind: 'vector'; name: string; dim: 2 | 3; value: [number, number, number] }
+  /** A constant vector. grad: the gradient of a function (of: its name, or '') at the point at, drawn
+   *  there; constant: the point is written in numbers (it can be dragged). */
+  | { kind: 'vector'; name: string; dim: 2 | 3; value: [number, number, number]; grad?: { of: string; at: number[]; constant: boolean } }
   | { kind: 'curve'; name: string; dim: 2 | 3; fn: CurveFn; param: string }
   | { kind: 'value'; name: string; value: number; slider: boolean }
   | { kind: 'variable'; name: string }
@@ -133,7 +135,8 @@ function delimited(d: Json[]): Json[] {
   return head(inner) === 'Sequence' && isArr(inner) ? inner.slice(1) : [inner];
 }
 
-const CALC = new Set(['div', 'curl']);
+const CALC = new Set(['div', 'curl', 'grad']);
+type CalcOp = 'div' | 'curl' | 'grad';
 
 type Axis = 'x' | 'y' | 'z';
 // A partial derivative is rewritten (normalize) to an operator named Pd and its axes, Pdx, Pdxy,
@@ -148,9 +151,10 @@ function pdShown(axes: Axis[]) {
   for (const a of axes) { const last = runs[runs.length - 1]; if (last?.a === a) last.k++; else runs.push({ a, k: 1 }); }
   return `∂${sup[axes.length] ?? ''}/${runs.map(({ a, k }) => `∂${a}${sup[k] ?? ''}`).join('')}`;
 }
-/** div(F) or curl(F) (also div F, div(F(x, y, z))): the operation and the vector it is taken of; with
- *  a point after it, div(F)(1, 2), also that point's coordinates. */
-function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json; at?: Json[] } | null {
+/** div(F) or curl(F) (also div F, div(F(x, y, z))), or grad f (∇f, ∇(x² + y²)): the operation and
+ *  the vector (for grad the function) it is taken of; with a point after it, div(F)(1, 2), also that
+ *  point's coordinates. */
+function calcOf(j: Json): { op: CalcOp; arg: Json; at?: Json[] } | null {
   // (∇·F) in brackets: the same.
   if (head(j) === 'Delimiter' && isArr(j)) { const items = delimited(j); return items.length === 1 ? calcOf(items[0]) : null; }
   if (head(j) !== 'InvisibleOperator' || !isArr(j)) return null;
@@ -175,7 +179,11 @@ function calcOf(j: Json): { op: 'div' | 'curl'; arg: Json; at?: Json[] } | null 
   // F(x, y, z): the field F itself.
   const call = callOf(arg);
   if (call && call.args.length && call.args.every((a) => { const n = nameOf(a); return n !== null && AXES.has(n); })) arg = call.name;
-  return { op: op as 'div' | 'curl', arg };
+  // ∇f(1, 2): the gradient of f at the point (that of the number f(1, 2) would be 0).
+  else if (op === 'grad' && call && call.args.length && !call.args.some((a) => [...AXES].some((x) => mentions(a, x)))) {
+    return { op, arg: call.name, at: call.args };
+  }
+  return { op: op as CalcOp, arg };
 }
 
 /** The unit vector a node is (i, \hat i, \vec i, bold i), or null. */
@@ -333,7 +341,7 @@ function productIsVec(factors: Json[], vecs: Set<string>, funcs: Map<string, unk
  *  î ĵ k̂ sum, a vector's name, or a sum, multiple or quotient with one. A call g(…) is a number. */
 function isVec(j: Json, vecs: Set<string>, funcs: Map<string, unknown>): boolean {
   const c = calcOf(j);
-  if (c) return c.op === 'curl' && !c.at;
+  if (c) return c.op === 'grad' || (c.op === 'curl' && !c.at);
   if (components(j, vecs, funcs)) return true;
   const n = nameOf(j);
   if (n !== null) return vecs.has(n);
@@ -428,6 +436,9 @@ function normalize(latex: string) {
     // ∇·F and ∇×F: div and curl. And div, curl typed as letters (d î v: the i was taken for î).
     .replace(/\\nabla\s*(?:\\cdot|\\bullet|\\circ)\s*/g, '\\operatorname{div}')
     .replace(/\\nabla\s*\\times\s*/g, '\\operatorname{curl}')
+    // ∇ alone: the gradient (also typed as the word grad).
+    .replace(/\\nabla\s*/g, '\\operatorname{grad}')
+    .replace(/(?<![\\{a-zA-Z])g\s*r\s*a\s*d(?![a-zA-Z}])/g, '\\operatorname{grad}')
     .replace(/(?<![\\{a-zA-Z])d\s*(?:i|\\ui)\s*v(?![a-zA-Z}])/g, '\\operatorname{div}')
     .replace(/(?<![\\{a-zA-Z])c\s*u\s*r\s*l(?![a-zA-Z}])/g, '\\operatorname{curl}')
     // × (cross product): a mark in the product, see CROSS.
@@ -717,7 +728,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       if (n === 't') throw new Error('t is the parameter of a curve: write (x(t), y(t), z(t)), or define t = …');
       if (n in UNIT) throw new Error(`${n} is a unit vector: write the field as u î + v ĵ`);
       if (n === CROSS) throw new Error('× goes between two vectors: a × b');
-      if (CALC.has(n)) throw new Error(`${n} takes a field: ${n}(F)`);
+      if (CALC.has(n)) throw new Error(n === 'grad' ? '∇ takes a function: ∇f, ∇(x² + y²)' : `${n} takes a field: ${n}(F)`);
       if (isPd(n)) pdApply(n, [], params); // says what is missing
       if (/Infinity$/.test(n)) throw new Error('∞ is not a number a field can take: write a large number instead');
       if (n.startsWith("'")) throw new Error("Text can't be part of a field");
@@ -764,6 +775,7 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       case 'Arctan2': { const a = sub(0), b = sub(1); return (e) => Math.atan2(a(e), b(e)); }
       case 'InvisibleOperator': {
         const c = calcOf(j);
+        if (c?.op === 'grad') throw new Error('∇f is a vector: |∇f| is its length');
         if (c?.at) throw new Error(`${c.op}(F)(p), the value at a point, goes on a line of its own`);
         if (c?.op === 'div') return divergence(c.arg, params);
         if (c) throw new Error('curl F is a vector: |curl F| is its length');
@@ -848,6 +860,14 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       return { dim: fs.length as 2 | 3, fs: [fs[0], fs[1], fs[2] ?? ZERO] };
     }
     const c = calcOf(j);
+    if (c?.op === 'grad') {
+      const g = gradOf(c.arg, params);
+      if (!c.at) return g;
+      // At a point: a constant vector.
+      const at = gradPoint(c, g.dim);
+      const v = g.fs.map((f) => tidyDerivative(f({ x: at[0], y: at[1], z: at[2] ?? 0, args: [] })));
+      return { dim: g.dim, fs: [() => v[0], () => v[1], () => v[2]] };
+    }
     if (c?.at) throw new Error(`${c.op}(F)(p), the value at a point, goes on a line of its own`);
     if (c?.op === 'curl') return curlOf(c.arg, params);
     if (c) throw new Error('div F is a number at each point, not a vector');
@@ -927,6 +947,42 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
     }
     if (!isVec(arg, vecNames(), funcs)) throw new Error(`${op} takes a vector field: ${op}(F), ${op}(F(x, y, z)) or ${op}((u, v, w))`);
     return vec(arg, params);
+  }
+  /** ∇f = (∂f/∂x, ∂f/∂y, ∂f/∂z) of a function: a name of the list (f(x, y) = …, also h = x² y) or an
+   *  expression. 3D when f takes three coordinates or uses z. f: the function itself. */
+  function gradOf(arg: Json, params: string[]): Vec & { f: Fn } {
+    const n = nameOf(arg);
+    if (n !== null && !params.includes(n)) {
+      if (vecLines.has(n)) throw new Error(`${nameLabel(n)} is a vector field: ∇ takes a function. Of a field, ∇·${nameLabel(n)} is the divergence, ∇×${nameLabel(n)} the curl`);
+      if (curveNames.has(n)) throw new Error(`${nameLabel(n)} is a curve: ∇ takes a function of x, y (and z)`);
+    }
+    let f: Fn, dim: 2 | 3;
+    if (n !== null && funcs.has(n) && !params.includes(n)) {
+      const ps = (funcs.get(n)!.def as Extract<Def, { kind: 'func' }>).params;
+      if (ps.length < 2 || ps.length > 3) throw new Error(`∇${nameLabel(n)} takes a function of x, y (and z): ${nameLabel(n)}(x, y) = …`);
+      const coords = ['x', 'y', 'z'].slice(0, ps.length);
+      f = node(['InvisibleOperator', n, ['Delimiter', ['Sequence', ...coords]]], params);
+      dim = ps.length === 3 ? 3 : 2;
+    } else {
+      if (isVec(arg, vecNames(), funcs)) throw new Error('∇ takes a function, a number at each point: ∇f, ∇(x² + y²). Of a field, ∇·F is the divergence, ∇×F the curl');
+      f = node(arg, params);
+      dim = moves(f, 'z') ? 3 : 2;
+    }
+    return { dim, f, fs: [partial(f, 'x'), partial(f, 'y'), dim === 3 ? partial(f, 'z') : ZERO] };
+  }
+  /** The point of ∇f(p): 2 or 3 numbers (3 for a function of x, y, z). */
+  function gradPoint(c: { arg: Json; at?: Json[] }, dim: 2 | 3): number[] {
+    const of = nameOf(c.arg);
+    const shown = of ? `∇${nameLabel(of)}` : '∇f';
+    const at = c.at!;
+    if (at.length < 2 || at.length > 3) throw new Error(`Write the point after it: ${shown}(1, 2), or (1, 2, 3) in space`);
+    if (dim === 3 && at.length === 2) throw new Error(`${of ? nameLabel(of) : 'It'} is a function of x, y and z: the point is (x, y, z)`);
+    const fs = at.map((a) => node(a, []));
+    const e0: Env = { x: 0, y: 0, z: 0, args: [] }, e1: Env = { x: 0.731, y: -1.37, z: 0.517, args: [] };
+    if (fs.some((f) => !Object.is(f(e0), f(e1)))) throw new Error('The point is numbers: x, y, z are not set here');
+    const p = fs.map((f) => f(e0));
+    if (!p.every(Number.isFinite)) throw new Error('The point is too far out: its coordinates are not finite numbers');
+    return p;
   }
   /** ∂f/∂(axis) by central differences, with a step that grows with the coordinate. */
   function partial(f: Fn, axis: 'x' | 'y' | 'z'): Fn {
@@ -1281,6 +1337,24 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
       return { kind: 'curve', name: d.kind === 'expr' ? nextName('C', L) : d.name, dim, fn, param };
     }
     const c = d.kind !== 'func' ? calcOf(d.expr) : null;
+    if (c?.op === 'grad') {
+      // ∇f: a field (a named one other lines can use); ∇f(1, 2): the vector there, drawn at the point.
+      const g = gradOf(c.arg, []);
+      const of = nameOf(c.arg) ?? '';
+      const name = d.kind === 'assign' ? d.name : '';
+      if (!c.at) {
+        const { fn, dim } = field(d.expr);
+        return { kind: 'field', name: name || `∇${of || '(…)'}`, dim, fn };
+      }
+      const at = gradPoint(c, g.dim);
+      const e: Env = { x: at[0], y: at[1], z: at[2] ?? 0, args: [] };
+      // Where f is not defined (a pole), neither is its gradient.
+      const singular = !Number.isFinite(g.f(e));
+      const v = g.fs.map((f) => (singular ? NaN : tidyDerivative(f(e))));
+      const lit = (a: Json): boolean => typeof a === 'number' || (typeof a === 'object' && a !== null && !isArr(a) && 'num' in (a as object))
+        || (head(a) === 'Negate' && isArr(a) && lit(a[1]));
+      return { kind: 'vector', name, dim: g.dim, value: [v[0], v[1], v[2]], grad: { of, at, constant: c.at!.every(lit) } };
+    }
     if (c?.at) {
       // At a point: the coordinates are numbers (or values of other lines), 2 or 3 of them.
       const src = calcArg(c.arg, [], c.op);
@@ -1462,6 +1536,8 @@ const ROUNDING = 1e-15;
 
 /** A derivative worked out numerically: what is left of 0 by rounding (1e-11) is 0. */
 const tidyZero = (v: number) => (Math.abs(v) < 1e-7 ? 0 : v);
+/** A derivative at a point: also the round-off of the differences in its last digits (4.000000000004 → 4). */
+const tidyDerivative = (v: number) => (Number.isFinite(v) ? +tidyZero(v).toPrecision(10) : v);
 
 /** How a div or curl line is named in the legend and probe: its own name (D = div F), else ∇·F, ∇×F. */
 export function calcLabel(r: { op: 'div' | 'curl'; name: string; of: string }) {

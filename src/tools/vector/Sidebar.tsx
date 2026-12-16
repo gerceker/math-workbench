@@ -31,6 +31,7 @@ const SHORTCUTS: Record<string, string | null | { value: string; after: string }
   // Divergence and curl: typed as words, written with del.
   div: '\\nabla\\cdot',
   curl: '\\nabla\\times',
+  grad: '\\nabla',
   // ∂ is typed del and taken from the suggestion, as Greek letters are (SUGGEST), not spelled out.
   partial: null,
   // ∫ and ∮ come from the suggestion too: typed at once, the i of int would already be î.
@@ -107,6 +108,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>Graphs</dt><dd><code>y = x²</code> · <code>x = sin y</code> a line (in 3D on z = 0; tick <b>extend 3D</b> for a wall along z) · <code>z = x² + y</code> a surface in 3D, level curves in 2D</dd>
           <dt>Equations</dt><dd><code>x² + y² = 1</code> a curve (<b>extend 3D</b> too) · <code>x² + y² + z² = 1</code> a surface in 3D, its cut at z = c in 2D · <code>|F| = 1</code></dd>
           <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow, or a point; drag its tip in 2D) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>a · b</code> dot product (type <code>*</code>) · <code>a × b</code> cross product (type <code>cross</code>) · <code>r = a + t b</code> a line</dd>
+          <dt>Gradient</dt><dd><code>∇f</code> (type <code>grad</code>) of <code>f(x, y) = …</code>: a field · <code>G = ∇f</code> one to use in other lines · <code>∇f(1, 2)</code> the vector at a point, drawn there · <code>∇(x² + y² + z²)</code></dd>
           <dt>Partials</dt><dd><code>∂f/∂x</code> (type <code>del</code>, Enter takes ∂, then <code>/</code>) · <code>∂/∂x (x²y)</code> · <code>∂²f/∂x∂y</code> · of a field <code>G = ∂F/∂x</code> a field · <code>F = (∂f/∂x, ∂f/∂y)</code> a gradient · <code>∂f/∂x(1, 2)</code> at a point</dd>
           <dt>Circulation</dt><dd><code>∮_C F · dr</code> (type <code>oint</code>, Enter, the curve's name, → , then <code>F·dr</code>) · <code>∫_C F · dr</code> (<code>int</code>) · along a curve C of the list, over its t interval</dd>
           <dt>Arc length</dt><dd><code>∫_C f ds</code> (no dot) · <code>∫_C ds</code> the length of C · <code>∮_C F ds</code> of a vector: a vector · with a dot, <code>F · ds</code> is the circulation</dd>
@@ -238,7 +240,20 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
             <span className="note"> at ({result.at.map(fmtNum).join(', ')})</span>
           </div>
         )}
-        {kind === 'vector' && (
+        {kind === 'vector' && result.grad && (
+          <>
+            <div className="vf-readout">
+              ∇{result.grad.of ? prettyName(result.grad.of) : '(…)'} = ({result.value.slice(0, result.dim).map(fmtNum).join(', ')})
+              <span className="note"> at ({result.grad.at.map(fmtNum).join(', ')})</span>
+            </div>
+            <div className="vf-meta">
+              gradient at a point · {result.name ? `${prettyName(result.name)} · ` : ''}length {fmtNum(Math.hypot(...result.value))}
+              {result.grad.constant && result.grad.at.length === 2 && ' · drag its point in 2D'}
+              {row.hidden && ' · hidden'}
+            </div>
+          </>
+        )}
+        {kind === 'vector' && !result.grad && (
           <>
             <div className="vf-readout">= ({result.value.slice(0, result.dim).map(fmtNum).join(', ')})</div>
             <div className="vf-meta">

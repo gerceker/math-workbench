@@ -21,6 +21,8 @@ export const CATALOG: CatalogGroup[] = [
   {
     name: 'Calculus',
     items: [
+      item('\\nabla\\square', '\\nabla #0', 'gradient ∇f = (∂f/∂x, ∂f/∂y, ∂f/∂z) of a function f(x, y): a vector field (type grad)'),
+      item('\\nabla\\square\\left(\\square\\right)', '\\nabla #0\\left(#?\\right)', 'gradient at a point, ∇f(1, 2): the vector there, drawn at the point'),
       item('\\nabla\\cdot\\square', '\\nabla\\cdot #0', 'divergence ∇·F = ∂u/∂x + ∂v/∂y + ∂w/∂z: a heat map (type div)'),
       item('\\nabla\\times\\square', '\\nabla\\times #0', 'curl ∇×F: in 2D ∂v/∂x − ∂u/∂y as a heat map, in 3D a new field (type curl)'),
       item('\\left(\\nabla\\cdot\\square\\right)\\left(\\square\\right)', '\\left(\\nabla\\cdot #0\\right)\\left(#?\\right)', 'divergence at a point, (∇·F)(1, 2)'),

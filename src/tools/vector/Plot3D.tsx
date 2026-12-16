@@ -627,10 +627,13 @@ function GraphTrace({ graph, center, k, R }: { graph: GraphItem; center: [number
  *  head only when the tip is in the box); or a ball at a, when that is in the box. */
 function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [number, number, number]; k: number; point: boolean }) {
   const [cx, cy, cz] = center;
-  const o: P3 = [-cx / k, -cy / k, -cz / k];
+  // From the origin; a gradient at a point from that point (always an arrow).
+  const base = vector.from ?? [0, 0, 0];
+  const o: P3 = [(base[0] - cx) / k, (base[1] - cy) / k, ((base[2] ?? 0) - cz) / k];
   const tip: P3 = [o[0] + vector.value[0] / k, o[1] + vector.value[1] / k, o[2] + vector.value[2] / k];
   const tipIn = tip.every((c) => Math.abs(c) <= S);
-  if (point) {
+  if (!tip.every(Number.isFinite)) return null;
+  if (point && !vector.from) {
     if (!tipIn) return null;
     return (
       <mesh position={tip}>
@@ -650,7 +653,15 @@ function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [n
   const r = S * 0.009;
   const head = tipIn ? Math.min(full * 0.3, S * 0.075, len) : 0;
   const shaft = len - head;
+  const baseIn = !!vector.from && o.every((c) => Math.abs(c) <= S);
   return (
+    <>
+    {baseIn && (
+      <mesh position={o}>
+        <sphereGeometry args={[S * 0.02, 20, 14]} />
+        <meshStandardMaterial color={vector.color} roughness={0.5} />
+      </mesh>
+    )}
     <group position={p} quaternion={quat}>
       {shaft > 1e-6 && (
         <mesh position={[0, shaft / 2, 0]}>
@@ -665,5 +676,6 @@ function Vector3D({ vector, center, k, point }: { vector: VectorItem; center: [n
         </mesh>
       )}
     </group>
+    </>
   );
 }

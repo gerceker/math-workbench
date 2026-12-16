@@ -132,6 +132,19 @@ to remove it; × removes them all. A 3D field's probes show on the plane z = …
 
 When several heat maps are shown, the first one in the list is drawn. The line's swatch hides it.
 
+**Gradient**, ∇ alone (type `grad`), of a function: a name of the list, `f(x, y) = x² − y²` (or `f(x, y, z)`, or
+`h = x² + y²`), or an expression, `∇(x² + y² + z²)`. It has the same two uses:
+
+- `∇f` is a field, (∂f/∂x, ∂f/∂y), or with z (∂f/∂x, ∂f/∂y, ∂f/∂z): 3D when f takes x, y, z or uses z. Named,
+  `G = ∇f`, other lines use it (`∮_C G · dr` is 0 around any loop, `∇×G` is 0).
+- `∇f(1, 2)` (also `(∇f)(1, 2)`, `grad(f)(1, 2)`) is the vector at that point: the line shows `∇f = (2, −2) at
+  (1, 1)`, and the plot an arrow from the point (a dot) in the direction f grows fastest, as long as |∇f|. Written
+  in numbers, the point can be dragged in the 2D view (the line is rewritten). A function of x, y, z needs a point
+  (x, y, z); its arrow shows in 2D on the plane z = … it is in. `v = ∇f(1, 2)` is a vector other lines can use.
+
+Of a vector field, ∇ says to take ∇·F or ∇×F instead. The partial derivatives are central differences, as for
+∇· and ∇×; the values at a point are rounded to 10 significant digits.
+
 **drop points** (2D view, the bar over the plot; Esc leaves it): a click on the plane drops a point there and a drag
 a row of them, and each moves with the field as its velocity, dr/dt = F(r) (the first field, on the plane z = … for
 a 3D one), with a fading trail. The bar under the plot shows the clock t, pauses and runs it, sets its speed

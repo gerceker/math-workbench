@@ -41,11 +41,11 @@ export const TOOLS: Tool[] = [
   {
     path: 'multivariable',
     name: 'Multivariable calculator',
-    blurb: 'Vector fields F(x, y) and F(x, y, z) as arrows, streamlines and flow, with partial derivatives, divergence and curl, curves typed or drawn, and line integrals along them: circulation, flux and arc length.',
+    blurb: 'Vector fields F(x, y) and F(x, y, z) as arrows, streamlines and flow, with partial derivatives, gradients, divergence and curl, curves typed or drawn, and line integrals along them: circulation, flux and arc length.',
     tags: ['2D', '3D', 'ℝ² → ℝ²', 'ℝ³ → ℝ³'],
     art: 'multivariable',
     page: lazy(() => import('./tools/vector')),
-    version: { stage: 'alpha', number: '0.20.0' },
+    version: { stage: 'alpha', number: '0.21.0' },
     oldPaths: ['vector-fields'],
   },
 ];

@@ -126,6 +126,8 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes, grap
   const z0 = settings.zSlice;
   // Probes on this plane: in the plane z = zSlice when they have a z.
   const probes = allProbes.filter((p) => p.z === null || Math.abs(p.z - z0) < 1e-9);
+  // Gradients at a point of space: on this plane only (as probes).
+  const planeVectors = vectors.filter((a) => !a.from || a.from.length < 3 || Math.abs(a.from[2] - z0) < 1e-9);
   const any3D = fields.some((f) => f.dim === 3);
 
   return (
@@ -213,13 +215,13 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes, grap
           for (const gr of graphs) drawGraph(g, v, gr);
           // A surface F(x, y, z) = 0: its cut by the plane z = c.
           for (const im of implicits) drawImplicit(g, v, (x, y) => im.fn(x, y, im.dim === 3 ? z0 : 0), im.color);
-          drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, vectors, SCENE[theme].bg, settings.vectorStyle === 'point'); draw.paint(g, v); }}
+          drawCurves(g, v, curves, SCENE[theme].bg); drawProbes(g, v, probes); drawVectors(g, v, planeVectors, SCENE[theme].bg, settings.vectorStyle === 'point'); draw.paint(g, v); }}
         grab={(sx, sy, v, hover) => draw.grab(sx, sy, v, hover) ?? tracerGrab(sx, sy, v, hover) ?? grabProbe(probes, sx, sy, v, (p) => p.movable, (p, x, y, view) => {
           // Dragging a probe rewrites the point of its line; off the plane removes the line.
           const { rows, setLatex } = useStore.getState();
           const latex = rows.find((r) => r.id === p.row)?.latex;
           if (latex) setLatex(p.row, probeLatex(latex, x, y, p.z, view.scale));
-        }, (p) => useStore.getState().remove(p.row)) ?? grabVector(vectors, sx, sy, v)}
+        }, (p) => useStore.getState().remove(p.row)) ?? grabVector(planeVectors, sx, sy, v)}
         onHover={(at) => setProbe(at ? { x: at.x, y: at.y } : null)}
       />
       {/* Dropped points, carried by the field (the first one, as the flow view). */}
@@ -306,14 +308,25 @@ function drawCurves(g: CanvasRenderingContext2D, v: View2D, curves: CurveItem[],
 /** Constant vectors: an arrow from the origin to (a₁, a₂), or a point there, its name by the tip.
  *  A 3D vector is drawn from above. */
 function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem[], bg: string, points: boolean) {
-  const ox = v.px(0), oy = v.py(0);
   for (const a of vectors) {
-    const dx = v.px(a.value[0]) - ox, dy = v.py(a.value[1]) - oy;
+    // From the origin; a gradient at a point from that point, always as an arrow, its point a dot.
+    const ox = v.px(a.from ? a.from[0] : 0), oy = v.py(a.from ? a.from[1] : 0);
+    const dx = a.value[0] * v.scale, dy = -a.value[1] * v.scale;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
     const len = Math.hypot(dx, dy);
-    if (!points && len < 1) continue;
+    if (a.from) {
+      g.beginPath();
+      g.arc(ox, oy, 4.5, 0, 2 * Math.PI);
+      g.fillStyle = a.color;
+      g.lineWidth = 2.5;
+      g.strokeStyle = bg;
+      g.stroke();
+      g.fill();
+    }
+    if (!(points && !a.from) && len < 1) continue;
     // The name goes on past the tip (up and to the right for a point at the origin).
     const ang = len < 1 ? -Math.PI / 4 : Math.atan2(dy, dx);
-    if (points) {
+    if (points && !a.from) {
       g.beginPath();
       g.arc(ox + dx, oy + dy, 5.5, 0, 2 * Math.PI);
       g.fillStyle = a.color;
@@ -341,6 +354,18 @@ function drawVectors(g: CanvasRenderingContext2D, v: View2D, vectors: VectorItem
  *  pointer rewrites its line with the new value (keeping the offset at which it was grabbed, and a 3D
  *  vector's z). */
 function grabVector(vectors: VectorItem[], sx: number, sy: number, v: View2D): Grab | null {
+  // A gradient's point, written in numbers: dragged, its line gets the new point.
+  for (const a of vectors) {
+    if (!a.from || !a.movable || Math.hypot(v.px(a.from[0]) - sx, v.py(a.from[1]) - sy) > 12) continue;
+    const { key, from } = a;
+    return {
+      move: (x, y, view) => {
+        const { rows, setLatex } = useStore.getState();
+        const latex = rows.find((r) => r.id === key)?.latex;
+        if (latex) setLatex(key, probeLatex(latex, x, y, from.length === 3 ? from[2] : null, view.scale));
+      },
+    };
+  }
   let best: VectorItem | null = null, bestD = 14;
   for (const a of vectors) {
     if (!a.drag) continue;

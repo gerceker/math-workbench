@@ -17,7 +17,12 @@ import { Controls } from './Controls';
 export type FieldItem = { key: string; name: string; dim: 2 | 3; fn: FieldFn; color: string; line: number };
 /** A constant vector (a = (1, 2)), drawn as one arrow from the origin (or a point). drag: set when its
  *  line is written out in numbers, so dragging it on the plane can rewrite the line. */
-export type VectorItem = { key: string; name: string; line: number; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null };
+export type VectorItem = {
+  key: string; name: string; line: number; dim: 2 | 3; value: [number, number, number]; color: string; drag: VectorDrag | null;
+  /** A gradient at a point: drawn from that point (2 or 3 coordinates), not from the origin; movable:
+   *  the point is written in numbers, so it can be dragged (its line rewritten). */
+  from?: number[]; movable?: boolean;
+};
 /** A curve to draw: r(t) for t from tMin to tMax (its line's own interval, or the default). */
 /** div(F) or curl(F) drawn as a heat map (2D view; in 3D only div, curl is a field there). The
  *  value at each point is scalar: the divergence, or the curl's z component. */
@@ -100,7 +105,11 @@ export default function App() {
       else heats.push({ key: row.id, label: calcLabel(r), op: r.op, dim: r.dim, scalar: r.scalar, line: i + 1 });
       return;
     }
-    if (r.kind === 'vector') vectors.push({ key: row.id, name: r.name, line: i + 1, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
+    if (r.kind === 'vector') {
+      vectors.push(r.grad
+        ? { key: row.id, name: r.name || `∇${r.grad.of || '(…)'}`, line: i + 1, dim: r.dim, value: r.value, color, drag: null, from: r.grad.at, movable: r.grad.constant }
+        : { key: row.id, name: r.name, line: i + 1, dim: r.dim, value: r.value, color, drag: vectorDrag(row.latex) });
+    }
     else if (r.kind === 'field') fields.push({ key: row.id, name: r.name, dim: r.dim, fn: r.fn, color, line: i + 1 });
     else curves.push({ key: row.id, name: r.name, param: r.param, dim: r.dim, fn: r.fn, color, tMin: row.tMin ?? defTMin, tMax: row.tMax ?? defTMax });
   });
