@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useStore } from './store';
 import { decorateVectors } from './math/decorate';
 import { vectorDrag, type VectorDrag } from './math/drag';
-import { calcLabel, compileProgram, type CurveFn, type FieldFn, type LineResult, type ScalarFn } from './math/compile';
+import { calcLabel, compileProgram, prettyName, type CurveFn, type FieldFn, type LineResult, type ScalarFn } from './math/compile';
 import { useTheme } from '../../shared/theme';
 import { CURVE_COLORS } from '../../shared/palette';
 import { Logo, ThemeButton } from '../../shared/chrome';
@@ -34,7 +34,7 @@ export type CurveItem = { key: string; name: string; param: string; dim: 2 | 3; 
 /** y = f(x) (axis 'y') or x = f(y) (axis 'x'); in 3D on the plane z = 0, or a wall along z (extend). */
 export type GraphItem = { key: string; axis: 'x' | 'y'; fn: (u: number) => number; color: string; line: number; extend: boolean };
 /** z = f(x, y). */
-export type SurfaceItem = { key: string; fn: (x: number, y: number) => number; color: string; line: number };
+export type SurfaceItem = { key: string; fn: (x: number, y: number) => number; color: string; line: number; label: string };
 /** An equation: F(x, y) = 0 a curve (dim 2: in 3D on z = 0, or a wall along z with extend), F(x, y, z) = 0 a
  *  surface (dim 3: in 2D its cut by the plane z = c). */
 export type ImplicitItem = {
@@ -97,7 +97,7 @@ export default function App() {
     const color = (colorOf[row.id] = palette[n++ % palette.length]);
     if (row.hidden) return;
     if (r.kind === 'graph') { graphs.push({ key: row.id, axis: r.axis, fn: r.fn, color, line: i + 1, extend: !!row.extend3d }); return; }
-    if (r.kind === 'surface') { surfaces.push({ key: row.id, fn: r.fn, color, line: i + 1 }); return; }
+    if (r.kind === 'surface') { surfaces.push({ key: row.id, fn: r.fn, color, line: i + 1, label: r.name ? `${prettyName(r.name)}(x, y)` : 'z = f(x, y)' }); return; }
     if (r.kind === 'implicit') { implicits.push({ key: row.id, dim: r.dim, fn: r.fn, color, line: i + 1, extend: !!row.extend3d, source: { key, off: constantsOff, rangeKey, index: i } }); return; }
     if (r.kind === 'calc') {
       // In 3D the curl is a field of its own; the divergence (and in 2D the curl) a heat map.

@@ -252,7 +252,7 @@ export function Plot2D({ fields, curves, vectors, heats, probes: allProbes, grap
           <div className="vf-legend-list">
             {implicits.map((im) => <span key={im.key}><i className="curve" style={{ background: im.color }} />{im.dim === 3 ? `surface, line ${im.line}: cut at z = ${fmtNum(z0)}` : `curve, line ${im.line}`}</span>)}
             {graphs.map((gr) => <span key={gr.key}><i className="curve" style={{ background: gr.color }} />{gr.axis} = f({gr.axis === 'y' ? 'x' : 'y'})</span>)}
-            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />z = f(x, y): level curves</span>)}
+            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />{s.label}: level curves</span>)}
             {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? pretty(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{pretty(c.name)}</span>)}
           </div>

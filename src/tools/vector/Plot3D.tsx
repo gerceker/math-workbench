@@ -216,7 +216,7 @@ export function Plot3D({ fields, curves, vectors, heats, graphs, surfaces, impli
           <div className="vf-legend-list">
             {implicits.map((im) => <span key={im.key}><i className="curve" style={{ background: im.color }} />{im.dim === 3 ? `surface, line ${im.line}` : `curve, line ${im.line}${im.extend ? ', along z' : ''}`}</span>)}
             {graphs.map((g) => <span key={g.key}><i className="curve" style={{ background: g.color }} />{g.axis} = f({g.axis === 'y' ? 'x' : 'y'}){g.extend ? ', along z' : ''}</span>)}
-            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />z = f(x, y)</span>)}
+            {surfaces.map((s) => <span key={s.key}><i className="curve" style={{ background: s.color }} />{s.label}</span>)}
             {vectors.map((a) => <span key={a.key}><i className="vector" style={{ background: a.color }} />{a.name ? prettyName(a.name) : `line ${a.line}`}</span>)}
             {curves.map((c) => <span key={c.key}><i className="curve" style={{ background: c.color }} />{prettyName(c.name)}</span>)}
           </div>

@@ -105,7 +105,7 @@ export function Sidebar({ results, colorOf, single }: { results: LineResult[]; c
           <dt>2D</dt><dd><code>(u, v)</code> · <code>F = (u, v)</code> · <code>F(x, y) = (u, v)</code> · <code>F = u î + v ĵ</code></dd>
           <dt>3D</dt><dd><code>(u, v, w)</code> · <code>F = (u, v, w)</code> · <code>F(x, y, z) = (u, v, w)</code> · <code>F = u î + v ĵ + w k̂</code></dd>
           <dt>Curves</dt><dd><code>(cos t, sin t, t)</code> · <code>r(t) = (x(t), y(t), z(t))</code> · <code>r = x(t) î + y(t) ĵ + z(t) k̂</code> · 2D too: <code>(cos t, sin t)</code>; the interval of t under each curve</dd>
-          <dt>Graphs</dt><dd><code>y = x²</code> · <code>x = sin y</code> a line (in 3D on z = 0; tick <b>extend 3D</b> for a wall along z) · <code>z = x² + y</code> a surface in 3D, level curves in 2D</dd>
+          <dt>Graphs</dt><dd><code>y = x²</code> · <code>x = sin y</code> a line (in 3D on z = 0; tick <b>extend 3D</b> for a wall along z) · <code>z = x² + y</code> or <code>f(x, y) = x² + y</code> a surface in 3D, level curves in 2D (f stays a function for other lines)</dd>
           <dt>Equations</dt><dd><code>x² + y² = 1</code> a curve (<b>extend 3D</b> too) · <code>x² + y² + z² = 1</code> a surface in 3D, its cut at z = c in 2D · <code>|F| = 1</code></dd>
           <dt>Vectors</dt><dd><code>a = (2, 1)</code>, <code>b = î − 2ĵ</code> (a lowercase name: one arrow, or a point; drag its tip in 2D) · <code>F = a + (−y, x)</code> · <code>G = 2F</code> · <code>|F|</code> its length · <code>a · b</code> dot product (type <code>*</code>) · <code>a × b</code> cross product (type <code>cross</code>) · <code>r = a + t b</code> a line</dd>
           <dt>Gradient</dt><dd><code>∇f</code> (type <code>grad</code>) of <code>f(x, y) = …</code>: a field · <code>G = ∇f</code> one to use in other lines · <code>∇f(1, 2)</code> the vector at a point, drawn there · <code>∇(x² + y² + z²)</code></dd>
@@ -290,7 +290,7 @@ function Card({ row, index, result, color, single, fixed }: { row: Row; index: n
         )}
         {kind === 'surface' && (
           <div className="vf-meta">
-            surface · z = f(x, y) · level curves in 2D
+            {result.name ? `function ${prettyName(result.name)}(x, y) · surface z = ${prettyName(result.name)}(x, y)` : 'surface · z = f(x, y)'} · level curves in 2D
             {row.hidden && ' · hidden'}
           </div>
         )}

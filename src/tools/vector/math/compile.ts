@@ -58,8 +58,8 @@ export type LineResult =
   | { kind: 'variable'; name: string }
   /** y = f(x) (axis 'y'; fn takes x) or x = f(y) (axis 'x'; fn takes y). */
   | { kind: 'graph'; axis: 'x' | 'y'; fn: (u: number) => number }
-  /** z = f(x, y). */
-  | { kind: 'surface'; fn: (x: number, y: number) => number }
+  /** z = f(x, y); name: a function of the list, f(x, y) = … (still one other lines can call). */
+  | { kind: 'surface'; fn: (x: number, y: number) => number; name?: string }
   /** An equation f = g of x, y (a curve, dim 2) or of x, y, z (a surface, dim 3): fn is f − g, the
    *  curve or surface its zero set. */
   | { kind: 'implicit'; dim: 2 | 3; fn: ScalarFn }
@@ -1431,6 +1431,12 @@ export function compileProgram(latexes: string[], off: readonly string[] = [], t
         return { kind: 'field', name: d.name, dim, fn };
       }
       compileFunc(d.name);
+      // f(x, y) = …, a function of the coordinates of the plane: also the surface z = f(x, y).
+      if (d.params.length === 2 && d.params.every((p) => p === 'x' || p === 'y') && d.params[0] !== d.params[1]) {
+        const f = node(['InvisibleOperator', d.name, ['Delimiter', ['Sequence', ...d.params]]], []);
+        const e: Env = { x: 0, y: 0, z: 0, args: [] };
+        return { kind: 'surface', name: d.name, fn: (x, y) => { e.x = x; e.y = y; return f(e); } };
+      }
       return { kind: 'function', name: d.name, params: d.params };
     }
     if (vecLines.get(d.name) === L) {

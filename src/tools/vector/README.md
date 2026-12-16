@@ -190,7 +190,7 @@ x, y and z are the coordinates, so a line that sets one of them is a graph rathe
 | | 2D view | 3D view |
 | --- | --- | --- |
 | `y = f(x)` (or `x = f(y)`) | a line | a curve on the plane z = 0, or with **extend 3D** (a box on its card) the wall {(x, f(x), z)} through the box |
-| `z = f(x, y)` | its level curves: about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view, or, when that would leave one big blank patch (x² + y zoomed far out: huge at the sides, small in the middle), levels that split the view into about equal areas, each still rounded | a shaded surface with grid lines, cut at the box |
+| `z = f(x, y)`, or a function of x and y: `f(x, y) = x^2 + y^2` (which other lines can still call: `∇f`, `f(1, 2)`) | its level curves: about a dozen at a round step (1, 2 or 5 × 10ⁿ) fitted to the values in view, or, when that would leave one big blank patch (x² + y zoomed far out: huge at the sides, small in the middle), levels that split the view into about equal areas, each still rounded | a shaded surface with grid lines, cut at the box |
 
 Any other equation is a curve or a surface (its zero set: where the two sides are equal):
 
